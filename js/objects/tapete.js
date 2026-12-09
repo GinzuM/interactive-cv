@@ -1,0 +1,128 @@
+(function () {
+  window.GINZU = window.GINZU || {};
+  window.GINZU.Objects = window.GINZU.Objects || {};
+
+  // Configuracoes editaveis do tapete Chrome Dino
+  const TAPETE_CONFIG = {
+    width: 5.20,
+    depth: 4.20,
+    scoreText: 'HI 00404   01337',
+    bgDark: '#0d1b3d',
+    bgTile: '#122552',
+    borderOuter: '#2563eb',
+    borderInner: '#38bdf8',
+    dinoColor: '#93c5fd',
+    accentColor: '#38bdf8'
+  };
+
+  // Textura 512x416 do tapete com T-Rex, cactos, nuvens e placar
+  function createChromeDinoRugTex() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 416;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = TAPETE_CONFIG.bgDark;
+    ctx.fillRect(0, 0, 512, 416);
+
+    // Padrao pixelado de fundo
+    ctx.fillStyle = TAPETE_CONFIG.bgTile;
+    for (let y = 16; y < 400; y += 16) {
+      for (let x = 16; x < 496; x += 16) {
+        ctx.fillRect(x, y, 8, 8);
+      }
+    }
+
+    // Bordas duplas em azul
+    ctx.strokeStyle = TAPETE_CONFIG.borderOuter;
+    ctx.lineWidth = 14;
+    ctx.strokeRect(10, 10, 492, 396);
+    ctx.strokeStyle = TAPETE_CONFIG.borderInner;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(24, 24, 464, 368);
+
+    // Placar no canto superior direito
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = '900 22px "Courier New", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(TAPETE_CONFIG.scoreText, 468, 66);
+
+    // Nuvens em pixel art
+    ctx.fillStyle = TAPETE_CONFIG.accentColor;
+    function drawCloud(cx, cy) {
+      ctx.fillRect(cx, cy + 8, 48, 8);
+      ctx.fillRect(cx + 8, cy, 32, 8);
+      ctx.fillRect(cx + 16, cy - 6, 16, 6);
+    }
+    drawCloud(88, 92);
+    drawCloud(286, 118);
+
+    // Pterodactilo
+    ctx.fillStyle = '#60a5fa';
+    ctx.fillRect(344, 152, 24, 8);
+    ctx.fillRect(352, 136, 12, 16);
+    ctx.fillRect(334, 156, 12, 6);
+    ctx.fillRect(368, 156, 16, 6);
+
+    // Linha do chao e pedrinhas
+    const groundY = 330;
+    ctx.fillStyle = TAPETE_CONFIG.accentColor;
+    ctx.fillRect(38, groundY, 436, 5);
+    for (let gx = 46; gx < 462; gx += 26) {
+      ctx.fillRect(gx, groundY + 12 + ((gx * 3) % 10), 10, 4);
+    }
+
+    // T-Rex classico do Chrome
+    ctx.fillStyle = TAPETE_CONFIG.dinoColor;
+    const dx = 82;
+    const dy = 236;
+    const p = 7;
+    const dinoBlocks = [
+      [5, 0, 6, 1], [4, 1, 8, 1], [4, 2, 8, 1], [4, 3, 5, 1], [4, 4, 8, 1],
+      [0, 5, 2, 3], [2, 6, 6, 3], [1, 7, 7, 3], [2, 9, 5, 2], [7, 6, 2, 1],
+      [3, 11, 2, 2], [6, 11, 2, 2], [3, 13, 3, 1], [6, 13, 2, 1]
+    ];
+    dinoBlocks.forEach(function (b) {
+      ctx.fillRect(dx + b[0] * p, dy + b[1] * p, b[2] * p, b[3] * p);
+    });
+    // Olho do dinossauro
+    ctx.fillStyle = TAPETE_CONFIG.bgDark;
+    ctx.fillRect(dx + 6 * p, dy + 1 * p, p, p);
+
+    // Cactos
+    ctx.fillStyle = TAPETE_CONFIG.accentColor;
+    function drawCactus(cx, scale) {
+      const s = 7 * scale;
+      const base = groundY;
+      ctx.fillRect(cx, base - 9 * s, 2 * s, 9 * s);
+      ctx.fillRect(cx - 2 * s, base - 6 * s, 2 * s, 1.4 * s);
+      ctx.fillRect(cx - 2 * s, base - 8 * s, 1.3 * s, 2.5 * s);
+      ctx.fillRect(cx + 2 * s, base - 5 * s, 2 * s, 1.4 * s);
+      ctx.fillRect(cx + 2.7 * s, base - 7.5 * s, 1.3 * s, 3 * s);
+    }
+    drawCactus(298, 1.15);
+    drawCactus(382, 0.92);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function build(ctxApp) {
+    const makeBox = window.GINZU.Utils.makeBox;
+    const g = new THREE.Group();
+    const rugMat = new THREE.MeshStandardMaterial({
+      map: createChromeDinoRugTex(),
+      roughness: 0.92
+    });
+
+    g.add(makeBox(TAPETE_CONFIG.width, 0.04, TAPETE_CONFIG.depth, rugMat, 0, 0.02, 0));
+    ctxApp.registerFurniture('tapete', g);
+    return { group: g };
+  }
+
+  window.GINZU.Objects.tapete = {
+    CONFIG: TAPETE_CONFIG,
+    build: build
+  };
+})();

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ginzu's Room — Interactive CV 3D</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <!-- Canvas WebGL Fullscreen (Zero HUD) -->
+  <div id="canvasContainer"></div>
+
+  <!-- Vinheta circular do olho magico secreto -->
+  <div id="peepholeOverlay"></div>
+
+  <!-- Feedback discreto ao abrir/copiar links -->
+  <div id="toast">Pronto!</div>
+
+  <!-- Fallback caso WebGL falhe -->
+  <div id="webglFallback"></div>
+
+  <!-- Three.js + Config + Utilitarios + Avatar PS1 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="./js/data.js"></script>
+  <script src="./js/utils.js"></script>
+  <script src="./js/ps1-avatar.js"></script>
+
+  <!-- Modulos individuais de cada objeto do quarto -->
+  <script src="./js/objects/quarto.js"></script>
+  <script src="./js/objects/tapete.js"></script>
+  <script src="./js/objects/cama.js"></script>
+  <script src="./js/objects/janela.js"></script>
+  <script src="./js/objects/porta.js"></script>
+  <script src="./js/objects/espelho.js"></script>
+  <script src="./js/objects/diplomas.js"></script>
+  <script src="./js/objects/arara.js"></script>
+  <script src="./js/objects/computador.js"></script>
+  <script src="./js/objects/estante.js"></script>
+
+  <!-- Motor 3D, shader ASCII e interacoes -->
+  <script src="./js/main.js"></script>
+</body>
+</html>

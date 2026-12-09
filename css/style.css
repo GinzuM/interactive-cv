@@ -1,0 +1,104 @@
+:root {
+  --bg: #05070b;
+  --text: #e2e8f0;
+  --accent: #a855f7;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  user-select: none;
+}
+
+#canvasContainer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  background: var(--bg);
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* Vinheta circular ativa apenas no zoom secreto do olho magico */
+#peepholeOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(circle at 50% 50%,
+    rgba(0, 0, 0, 0) 26%,
+    rgba(3, 4, 8, 0.50) 39%,
+    rgba(2, 3, 6, 0.96) 53%,
+    #010204 66%,
+    #000000 100%
+  );
+}
+
+#peepholeOverlay.active {
+  opacity: 1;
+}
+
+/* Notificacao discreta ao abrir ou copiar links */
+#toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 70;
+  background: rgba(8, 12, 20, 0.94);
+  border: 1px solid var(--accent);
+  color: #f8fafc;
+  font-size: 11px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.22s ease;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+}
+
+#toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Fallback em caso de erro de WebGL */
+#webglFallback {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #05070b;
+  color: #e2e8f0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+#webglFallback.open {
+  display: flex;
+}
