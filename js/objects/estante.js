@@ -47,10 +47,24 @@
         color: '#f43f5e',
         hex: 0xf43f5e,
         shelf: 2,
-        slotX: -0.20,
+        slotX: -0.44,
         githubUrl: 'https://github.com/GinzuM/Labirinto3D',
         liveUrl: 'https://ginzu-labirinto.vercel.app/',
         desc: 'Jogo/experimento de labirinto em tres dimensoes para exploracao em primeira pessoa, colisao e renderizacao grafica.'
+      },
+      {
+        id: 'book-mini-me',
+        title: 'Mini-Me PS1',
+        shortSpine: 'MINI-ME PS1',
+        subtitle: 'Avatar 3D Corpo Inteiro',
+        stack: 'Three.js · GLSL · PSX',
+        color: '#22d3ee',
+        hex: 0x22d3ee,
+        shelf: 2,
+        slotX: 0.48,
+        githubUrl: 'https://github.com/GinzuM/mini-me',
+        liveUrl: 'https://mini-me-ginzu.vercel.app/',
+        desc: 'Avatar 3D interativo de corpo inteiro no estilo PlayStation 1 com animacoes, shader retro e rastreamento de mouse.'
       },
       {
         id: 'book-local',
@@ -349,13 +363,11 @@
         ctx.fill(); ctx.stroke();
 
         // === GRUPO UNICO DE INFORMACOES (todos os 4 botoes da direita) ===
-        // 1. Botao Azul Superior
         ctx.fillStyle = isInfo ? '#60a5fa' : '#1d4ed8';
         ctx.strokeStyle = isInfo ? '#ffffff' : '#0f2922';
         ctx.lineWidth = isInfo ? 5 : 4;
         ctx.beginPath(); ctx.arc(412, 388, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-        // 2. Triangulo Ciano
         ctx.fillStyle = isInfo ? '#a5f3fc' : '#22d3ee';
         ctx.strokeStyle = isInfo ? '#ffffff' : '#0f2922';
         ctx.lineWidth = isInfo ? 5 : 4;
@@ -364,13 +376,11 @@
         ctx.closePath();
         ctx.fill(); ctx.stroke();
 
-        // 3. Circulo Verde
         ctx.fillStyle = isInfo ? '#bbf7d0' : '#4ade80';
         ctx.strokeStyle = isInfo ? '#ffffff' : '#0f2922';
         ctx.lineWidth = isInfo ? 5 : 4;
         ctx.beginPath(); ctx.arc(424, 520, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-        // 4. Botao Vermelho Grande
         ctx.fillStyle = isInfo ? '#f87171' : '#ef4444';
         ctx.strokeStyle = isInfo ? '#ffffff' : '#0f2922';
         ctx.lineWidth = isInfo ? 5 : 4;
