@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>chrome://dino</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f7f7f7;
+      transition: background-color 0.8s ease;
+      font-family: "Courier New", Courier, monospace;
+    }
+
+    body.night {
+      background-color: #171717;
+    }
+
+    .stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    /* Zoom identico ao chrome://dino quando o jogo inicia */
+    .runner-wrap {
+      width: 100%;
+      max-width: 600px;
+      transform: scale(1);
+      transform-origin: center center;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.zoomed .runner-wrap {
+      transform: scale(var(--zoom-scale, 1.45));
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .hint {
+      margin-top: 22px;
+      font-size: 13px;
+      color: #535353;
+      letter-spacing: 0.03em;
+      transition: opacity 0.35s ease, color 0.8s ease;
+      text-align: center;
+    }
+
+    body.night .hint {
+      color: #9e9e9e;
+    }
+
+    body.playing .hint {
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="runner-wrap" id="runnerWrap">
+      <canvas id="dinoCanvas" width="600" height="150"></canvas>
+    </div>
+    <div class="hint" id="hintText">Pressione ESPACO ou SETA PARA CIMA para pular</div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('dinoCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      const W = 600;
+      const H = 150;
+      const GROUND_Y = 127;
+
+      // Calcula escala de zoom proporcional a largura da janela (igual ao Chrome)
+      function updateZoomScale() {
+        const availW = Math.min(window.innerWidth - 32, 1180);
+        const availH = window.innerHeight - 48;
+        const scaleW = availW / 600;
+        const scaleH = availH / 150;
+        const scale = Math.max(1.0, Math.min(scaleW, scaleH, 1.95));
+        document.documentElement.style.setProperty('--zoom-scale', scale.toFixed(3));
+      }
+      updateZoomScale();
+      window.addEventListener('resize', updateZoomScale);
+
+      // =========================================================================
+      // 1. SINTETIZADOR DE AUDIO 8-BIT (SONS ORIGINAIS DO CHROMIUM)
+      // =========================================================================
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
+      }
+
+      function playTone(freq, duration, type, startTimeOffset, gainVal) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime + (startTimeOffset || 0);
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type || 'square';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(gainVal || 0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      function playJumpSound() {
+        ensureAudio();
+        playTone(440, 0.06, 'square', 0.0, 0.045);
+        playTone(660, 0.08, 'square', 0.05, 0.045);
+      }
+
+      function playScoreSound() {
+        ensureAudio();
+        playTone(987.77, 0.08, 'square', 0.0, 0.05);  // B5
+        playTone(1318.51, 0.16, 'square', 0.08, 0.05); // E6
+      }
+
+      function playHitSound() {
+        ensureAudio();
+        playTone(190, 0.09, 'sawtooth', 0.0, 0.06);
+        playTone(130, 0.16, 'sawtooth', 0.07, 0.06);
+      }
+
+      // =========================================================================
+      // 2. MATRIZES PIXEL ART ORIGINAIS (T-REX, CACTOS, PTERO, NUVEM, GAME OVER)
+      // =========================================================================
+      const SPRITES = {
+        // T-Rex Parado (20x22 -> escala 2 = 40x44)
+        dinoIdle: [
+          '..........########..',
+          '.........###########',
+          '.........##.########',
+          '.........###########',
+          '.........###########',
+          '.........###########',
+          '.........######.....',
+          '.........#########..',
+          '#.......########....',
+          '#......##########...',
+          '##....############..',
+          '###..#############.#',
+          '##################..',
+          '.#################..',
+          '..###############...',
+          '...#############....',
+          '....###########.....',
+          '.....#########......',
+          '......###..###......',
+          '......##....##......',
+          '......##....##......',
+          '......###...###.....'
+        ],
+        // T-Rex Correndo Frame 1 (pe esquerdo levantado)
+        dinoRun1: [
+          '..........########..',
+          '.........###########',
+          '.........##.########',
+          '.........###########',
+          '.........###########',
+          '.........###########',
+          '.........######.....',
+          '.........#########..',
+          '#.......########....',
+          '#......##########...',
+          '##....############..',
+          '###..#############.#',
+          '##################..',
+          '.#################..',
+          '..###############...',
+          '...#############....',
+          '....###########.....',
+          '.....#########......',
+          '......###..###......',
+          '......##....###.....',
+          '......##............',
+          '......###...........'
+        ],
+        // T-Rex Correndo Frame 2 (pe direito levantado)
+        dinoRun2: [
+          '..........########..',
+          '.........###########',
+          '.........##.########',
+          '.........###########',
+          '.........###########',
+          '.........###########',
+          '.........######.....',
+          '.........#########..',
+          '#.......########....',
+          '#......##########...',
+          '##....############..',
+          '###..#############.#',
+          '##################..',
+          '.#################..',
+          '..###############...',
+          '...#############....',
+          '....###########.....',
+          '.....#########......',
+          '......###..###......',
+          '......###...##......',
+          '............##......',
+          '............###.....'
+        ],
+        // T-Rex Colisao (olho arregalado)
+        dinoDead: [
+          '..........########..',
+          '.........###########',
+          '.........#...#######',
+          '.........#.#.#######',
+          '.........#...#######',
+          '.........###########',
+          '.........######.....',
+          '.........#########..',
+          '#.......########....',
+          '#......##########...',
+          '##....############..',
+          '###..#############.#',
+          '##################..',
+          '.#################..',
+          '..###############...',
+          '...#############....',
+          '....###########.....',
+          '.....#########......',
+          '......###..###......',
+          '......##....##......',
+          '......##....##......',
+          '......###...###.....'
+        ],
+        // T-Rex Abaixado Frame 1 (28x13 -> escala 2 = 56x26)
+        dinoDuck1: [
+          '....................########',
+          '#..................#########',
+          '##................##.#######',
+          '###..............###########',
+          '####..######################',
+          '############################',
+          '.##########################.',
+          '..########################..',
+          '...#####################....',
+          '.....#########...#####......',
+          '......###..###..............',
+          '......##....###.............',
+          '......###...................'
+        ],
+        // T-Rex Abaixado Frame 2
+        dinoDuck2: [
+          '....................########',
+          '#..................#########',
+          '##................##.#######',
+          '###..............###########',
+          '####..######################',
+          '############################',
+          '.##########################.',
+          '..########################..',
+          '...#####################....',
+          '.....#########...#####......',
+          '......###..###..............',
+          '......###...##..............',
+          '............###.............'
+        ],
+        // Cacto Pequeno (9x18 -> escala 2 = 18x36)
+        cactusSmall: [
+          '....##...',
+          '...####..',
+          '...####..',
+          '#..####..',
+          '##.####.#',
+          '##.####.#',
+          '#######.#',
+          '.########',
+          '...#####.',
+          '...####..',
+          '...####..',
+          '...####..',
+          '...####..',
+          '...####..',
+          '...####..',
+          '...####..',
+          '...####..',
+          '...####..'
+        ],
+        // Cacto Grande (12x24 -> escala 2 = 24x48)
+        cactusLarge: [
+          '.....###....',
+          '....#####...',
+          '....#####...',
+          '....#####...',
+          '#...#####...',
+          '##..#####..#',
+          '###.#####.##',
+          '###.#####.##',
+          '#########.##',
+          '.###########',
+          '...########.',
+          '....#####...',
+          '....#####...',
+          '....#####...',
+          '....#####...',
+          '....#####...',
+          '....#####...',
+          '....#####...',
+          '....#####...',
+          '....#####...',
+          '....#####...',
+          '....#####...',
+          '....#####...',
+          '....#####...'
+        ],
+        // Pterodactilo Asa Para Cima (22x18 -> escala 2 = 44x36)
+        pteroUp: [
+          '.........##...........',
+          '........####..........',
+          '.......######.........',
+          '......########........',
+          '.....#########........',
+          '....##########........',
+          '..#############.......',
+          '################......',
+          '.################.....',
+          '...###############....',
+          '.....##############...',
+          '.......#############..',
+          '.........###########..',
+          '...........#########..',
+          '.............#######..',
+          '...............#####..',
+          '.................###..',
+          '..................#...'
+        ],
+        // Pterodactilo Asa Para Baixo (22x18 -> escala 2 = 44x36)
+        pteroDown: [
+          '......................',
+          '......................',
+          '......................',
+          '......................',
+          '....##................',
+          '..######..............',
+          '##########............',
+          '.############.........',
+          '...############.......',
+          '.....############.....',
+          '......############....',
+          '.....############.....',
+          '....###########.......',
+          '...#########..........',
+          '..#######.............',
+          '.#####................',
+          '###...................',
+          '#.....................'
+        ],
+        // Nuvem Pixel Art (23x7 -> escala 2 = 46x14)
+        cloud: [
+          '.........######........',
+          '.......##########......',
+          '....################...',
+          '..####################.',
+          '.######################',
+          '#######################',
+          '.####################..'
+        ],
+        // Botao Restart (18x16 -> escala 2 = 36x32)
+        restartBtn: [
+          '..................',
+          '......######......',
+          '....##########....',
+          '...###......###...',
+          '..###........###..',
+          '..##..........##..',
+          '..##........#####.',
+          '..##.........###..',
+          '..##..........#...',
+          '..###.............',
+          '...###......###...',
+          '....##########....',
+          '......######......',
+          '..................',
+          '..................',
+          '..................'
+        ]
+      };
+
+      function drawPixelSprite(matrix, x, y, scale, color) {
+        ctx.fillStyle = color;
+        const rows = matrix.length;
+        for (let r = 0; r < rows; r++) {
+          const row = matrix[r];
+          for (let c = 0; c < row.length; c++) {
+            if (row[c] === '#') {
+              ctx.fillRect(
+                Math.round(x + c * scale),
+                Math.round(y + r * scale),
+                scale,
+                scale
+              );
+            }
+          }
+        }
+      }
+
+      // =========================================================================
+      // 3. ESTADO DO JOGO & FISICA DO CHROMIUM
+      // =========================================================================
+      const STATE = {
+        IDLE: 'IDLE',
+        PLAYING: 'PLAYING',
+        GAME_OVER: 'GAME_OVER'
+      };
+
+      let gameState = STATE.IDLE;
+      let speed = 6.0;
+      const MIN_SPEED = 6.0;
+      const MAX_SPEED = 13.0;
+      const ACCEL = 0.0011;
+      const GRAVITY = 0.62;
+      const JUMP_VEL = -11.8;
+
+      let distance = 0;
+      let hiScore = parseInt(localStorage.getItem('ginzu_chrome_dino_hi') || '0', 10) || 0;
+      let lastMilestone = 0;
+      let flashTimer = 0;
+
+      let isNight = false;
+      let nightMix = 0; // 0 = dia (#f7f7f7), 1 = noite (#171717)
+
+      const dino = {
+        x: 42,
+        y: GROUND_Y - 44,
+        vy: 0,
+        jumping: false,
+        ducking: false,
+        fastFall: false,
+        animTimer: 0,
+        animFrame: 0,
+        blinkTimer: 0
+      };
+
+      let obstacles = [];
+      let clouds = [
+        { x: 160, y: 34, speed: 0.7 },
+        { x: 390, y: 52, speed: 0.5 },
+        { x: 560, y: 28, speed: 0.65 }
+      ];
+      let stars = [];
+      for (let s = 0; s < 14; s++) {
+        stars.push({
+          x: (s * 47 + 20) % W,
+          y: 14 + ((s * 29) % 58),
+          phase: s * 0.9
+        });
+      }
+
+      let groundOffset = 0;
+      const groundBumps = [];
+      for (let b = 0; b < 45; b++) {
+        groundBumps.push({
+          x: b * 18,
+          w: (b % 3 === 0) ? 4 : 2,
+          yOff: (b % 4 === 0) ? 3 : (b % 2 === 0 ? 6 : 8)
+        });
+      }
+
+      function startOrJump() {
+        if (gameState === STATE.IDLE) {
+          gameState = STATE.PLAYING;
+          document.body.classList.add('playing', 'zoomed');
+          jump();
+        } else if (gameState === STATE.PLAYING) {
+          jump();
+        } else if (gameState === STATE.GAME_OVER) {
+          resetGame();
+        }
+      }
+
+      function jump() {
+        if (!dino.jumping) {
+          dino.jumping = true;
+          dino.ducking = false;
+          dino.fastFall = false;
+          dino.vy = JUMP_VEL;
+          playJumpSound();
+        }
+      }
+
+      function cutJump() {
+        if (dino.jumping && dino.vy < -4.5) {
+          dino.vy = -4.5;
+        }
+      }
+
+      function setDuck(active) {
+        if (gameState !== STATE.PLAYING) return;
+        if (dino.jumping) {
+          dino.fastFall = active;
+        } else {
+          dino.ducking = active;
+        }
+      }
+
+      function resetGame() {
+        gameState = STATE.PLAYING;
+        document.body.classList.add('playing', 'zoomed');
+        document.body.classList.remove('night');
+        speed = MIN_SPEED;
+        distance = 0;
+        lastMilestone = 0;
+        flashTimer = 0;
+        isNight = false;
+        nightMix = 0;
+        obstacles = [];
+        dino.y = GROUND_Y - 44;
+        dino.vy = 0;
+        dino.jumping = false;
+        dino.ducking = false;
+        dino.fastFall = false;
+        jump();
+      }
+
+      function spawnObstacle() {
+        const score = Math.floor(distance * 0.025);
+        const canPtero = score > 350 && Math.random() < 0.26;
+
+        if (canPtero) {
+          // 3 alturas classicas do Pterodactilo (alto, cabeca=abaixar, baixo=pular)
+          const heights = [GROUND_Y - 36, GROUND_Y - 56, GROUND_Y - 82];
+          const py = heights[Math.floor(Math.random() * heights.length)];
+          obstacles.push({
+            type: 'ptero',
+            x: W + 20,
+            y: py,
+            w: 44,
+            h: 36,
+            speedOffset: (Math.random() - 0.4) * 1.1
+          });
+          return;
+        }
+
+        const isLarge = Math.random() > 0.45;
+        const maxCount = speed > 8.5 ? 3 : 2;
+        const count = 1 + Math.floor(Math.random() * maxCount);
+        const unitW = isLarge ? 24 : 18;
+        const unitH = isLarge ? 48 : 36;
+
+        obstacles.push({
+          type: isLarge ? 'cactusLarge' : 'cactusSmall',
+          count: count,
+          x: W + 20,
+          y: GROUND_Y - unitH,
+          w: unitW * count,
+          h: unitH,
+          unitW: unitW
+        });
+      }
+
+      function checkCollision(obs) {
+        // Hitboxes reduzidas (margem justa identica ao Chromium para evitar morte injusta)
+        const dBox = dino.ducking
+          ? { x: dino.x + 6, y: GROUND_Y - 22, w: 44, h: 20 }
+          : { x: dino.x + 8, y: dino.y + 6, w: 24, h: 34 };
+
+        const oBox = obs.type === 'ptero'
+          ? { x: obs.x + 6, y: obs.y + 8, w: obs.w - 12, h: obs.h - 14 }
+          : { x: obs.x + 4, y: obs.y + 5, w: obs.w - 8, h: obs.h - 7 };
+
+        return (
+          dBox.x < oBox.x + oBox.w &&
+          dBox.x + dBox.w > oBox.x &&
+          dBox.y < oBox.y + oBox.h &&
+          dBox.y + dBox.h > oBox.y
+        );
+      }
+
+      // =========================================================================
+      // 4. CONTROLES (TECLADO, MOUSE E TOQUE)
+      // =========================================================================
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          e.preventDefault();
+          if (!e.repeat) startOrJump();
+        } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          e.preventDefault();
+          setDuck(true);
+        }
+      });
+
+      window.addEventListener('keyup', function (e) {
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          cutJump();
+        } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          setDuck(false);
+        }
+      });
+
+      canvas.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        startOrJump();
+      });
+
+      // =========================================================================
+      // 5. LOOP DE ATUALIZACAO E RENDERIZACAO
+      // =========================================================================
+      let lastTime = performance.now();
+      let pteroAnim = 0;
+
+      function formatScore(num) {
+        return String(Math.min(99999, Math.floor(num))).padStart(5, '0');
+      }
+
+      function update(dtFactor, elapsed) {
+        pteroAnim += dtFactor * 0.14;
+
+        // Nuvens sempre flutuam suavemente
+        clouds.forEach(function (cl) {
+          cl.x -= (gameState === STATE.PLAYING ? speed * 0.18 : 0.35) * dtFactor;
+          if (cl.x < -60) {
+            cl.x = W + 30 + Math.random() * 80;
+            cl.y = 22 + Math.random() * 44;
+          }
+        });
+
+        if (gameState !== STATE.PLAYING) {
+          dino.blinkTimer += dtFactor;
+          return;
+        }
+
+        // Aceleracao progressiva e pontuacao
+        speed = Math.min(MAX_SPEED, speed + ACCEL * dtFactor);
+        distance += speed * dtFactor;
+
+        const score = Math.floor(distance * 0.025);
+        const milestone = Math.floor(score / 100);
+        if (milestone > lastMilestone && milestone > 0) {
+          lastMilestone = milestone;
+          flashTimer = 36;
+          playScoreSound();
+        }
+        if (flashTimer > 0) flashTimer -= dtFactor;
+
+        // Ciclo Dia / Noite a cada 700 pontos (como no Chrome original)
+        const cyclePos = score % 700;
+        const shouldBeNight = (score >= 700) && (cyclePos < 180);
+        if (shouldBeNight !== isNight) {
+          isNight = shouldBeNight;
+          document.body.classList.toggle('night', isNight);
+        }
+        nightMix += ((isNight ? 1 : 0) - nightMix) * 0.04 * dtFactor;
+
+        // Fisica vertical do T-Rex
+        if (dino.jumping) {
+          const grav = dino.fastFall ? GRAVITY * 2.35 : GRAVITY;
+          dino.vy += grav * dtFactor;
+          dino.y += dino.vy * dtFactor;
+          if (dino.y >= GROUND_Y - 44) {
+            dino.y = GROUND_Y - 44;
+            dino.vy = 0;
+            dino.jumping = false;
+            dino.fastFall = false;
+          }
+        } else {
+          dino.animTimer += dtFactor * (speed * 0.045);
+          if (dino.animTimer >= 1) {
+            dino.animTimer = 0;
+            dino.animFrame = 1 - dino.animFrame;
+          }
+        }
+
+        // Rolagem do chao
+        groundOffset = (groundOffset + speed * dtFactor) % W;
+        groundBumps.forEach(function (b) {
+          b.x -= speed * dtFactor;
+          if (b.x < -10) b.x += W + 20;
+        });
+
+        // Geracao e movimentacao de obstaculos
+        const lastObs = obstacles[obstacles.length - 1];
+        const minGap = Math.max(195, speed * 26 + Math.random() * 140);
+        if (!lastObs || (W - lastObs.x) > minGap) {
+          spawnObstacle();
+        }
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const obs = obstacles[i];
+          const obsSpeed = speed + (obs.speedOffset || 0);
+          obs.x -= obsSpeed * dtFactor;
+
+          if (checkCollision(obs)) {
+            gameState = STATE.GAME_OVER;
+            dino.ducking = false;
+            playHitSound();
+            if (score > hiScore) {
+              hiScore = score;
+              localStorage.setItem('ginzu_chrome_dino_hi', String(hiScore));
+            }
+          }
+
+          if (obs.x + obs.w < -40) {
+            obstacles.splice(i, 1);
+          }
+        }
+      }
+
+      function render(elapsed) {
+        const bgCol = nightMix > 0.5 ? '#171717' : '#f7f7f7';
+        const fgCol = nightMix > 0.5 ? '#acacac' : '#535353';
+        const subCol = nightMix > 0.5 ? '#757575' : '#9e9e9e';
+
+        ctx.fillStyle = bgCol;
+        ctx.fillRect(0, 0, W, H);
+
+        // Estrelas e Lua no modo noturno
+        if (nightMix > 0.15) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, nightMix);
+          ctx.fillStyle = '#acacac';
+          stars.forEach(function (st) {
+            const twinkle = Math.sin(elapsed * 3.5 + st.phase) > 0.3 ? 2 : 1;
+            ctx.fillRect(st.x, st.y, twinkle, twinkle);
+          });
+          // Lua crescente
+          ctx.beginPath();
+          ctx.arc(470, 34, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = bgCol;
+          ctx.beginPath();
+          ctx.arc(465, 32, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Nuvens
+        clouds.forEach(function (cl) {
+          drawPixelSprite(SPRITES.cloud, cl.x, cl.y, 2, nightMix > 0.5 ? '#3a3a3a' : '#dcdcdc');
+        });
+
+        // Linha do chao + texturas de areia
+        ctx.fillStyle = fgCol;
+        ctx.fillRect(0, GROUND_Y, W, 2);
+        groundBumps.forEach(function (b) {
+          ctx.fillRect(Math.round(b.x), GROUND_Y + b.yOff, b.w, 2);
+        });
+
+        // Obstaculos (Cactos e Pterodactilos)
+        obstacles.forEach(function (obs) {
+          if (obs.type === 'ptero') {
+            const frame = (Math.floor(pteroAnim) % 2 === 0) ? SPRITES.pteroUp : SPRITES.pteroDown;
+            drawPixelSprite(frame, obs.x, obs.y, 2, fgCol);
+          } else {
+            const sprite = obs.type === 'cactusLarge' ? SPRITES.cactusLarge : SPRITES.cactusSmall;
+            for (let c = 0; c < obs.count; c++) {
+              drawPixelSprite(sprite, obs.x + c * obs.unitW, obs.y, 2, fgCol);
+            }
+          }
+        });
+
+        // T-Rex
+        if (gameState === STATE.GAME_OVER) {
+          drawPixelSprite(SPRITES.dinoDead, dino.x, dino.y, 2, fgCol);
+        } else if (gameState === STATE.IDLE || dino.jumping) {
+          drawPixelSprite(SPRITES.dinoIdle, dino.x, dino.y, 2, fgCol);
+        } else if (dino.ducking) {
+          const duckSprite = dino.animFrame === 0 ? SPRITES.dinoDuck1 : SPRITES.dinoDuck2;
+          drawPixelSprite(duckSprite, dino.x, GROUND_Y - 26, 2, fgCol);
+        } else {
+          const runSprite = dino.animFrame === 0 ? SPRITES.dinoRun1 : SPRITES.dinoRun2;
+          drawPixelSprite(runSprite, dino.x, dino.y, 2, fgCol);
+        }
+
+        // Placar (HI 00000 00000) com piscada a cada 100 pontos
+        const score = Math.floor(distance * 0.025);
+        const showScore = (flashTimer <= 0) || (Math.floor(flashTimer / 5) % 2 === 0);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.font = 'bold 16px "Courier New", Courier, monospace';
+
+        if (hiScore > 0) {
+          ctx.fillStyle = subCol;
+          ctx.fillText('HI ' + formatScore(hiScore), W - 78, 12);
+        }
+        if (showScore) {
+          ctx.fillStyle = fgCol;
+          ctx.fillText(formatScore(score), W - 14, 12);
+        }
+
+        // Tela de Game Over classica do Chrome
+        if (gameState === STATE.GAME_OVER) {
+          ctx.textAlign = 'center';
+          ctx.fillStyle = fgCol;
+          ctx.font = 'bold 20px "Courier New", Courier, monospace';
+          ctx.fillText('G A M E   O V E R', W * 0.5, 42);
+          drawPixelSprite(SPRITES.restartBtn, W * 0.5 - 18, 72, 2, fgCol);
+        }
+      }
+
+      function loop(now) {
+        const dtMs = Math.min(50, now - lastTime);
+        lastTime = now;
+        const dtFactor = dtMs / 16.6667;
+        update(dtFactor, now * 0.001);
+        render(now * 0.001);
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

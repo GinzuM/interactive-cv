@@ -3,12 +3,10 @@
   window.GINZU.Objects = window.GINZU.Objects || {};
 
   // Configuracoes editaveis do tapete Chrome Dino
-  // (Navegadores bloqueiam links diretos para chrome://dino a partir de sites HTTPS,
-  //  entao usamos a versao online jogavel com internet em tela cheia)
   const TAPETE_CONFIG = {
     width: 5.20,
     depth: 4.20,
-    dinoUrl: 'chrome://dino/',
+    dinoUrl: './dino.html',
     scoreText: 'HI 00404   01337',
     bgDark: '#0d1b3d',
     bgTile: '#122552',
@@ -68,7 +66,7 @@
       ctx.fillRect(gx, groundY + 12 + ((gx * 3) % 10), 10, 4);
     }
 
-    // T-Rex classico do Chrome (canvas X: 82..166, Y: 236..334)
+    // T-Rex classico do Chrome
     ctx.fillStyle = TAPETE_CONFIG.dinoColor;
     const dx = 82;
     const dy = 236;
@@ -112,8 +110,7 @@
 
     g.add(makeBox(TAPETE_CONFIG.width, 0.04, TAPETE_CONFIG.depth, rugMat, 0, 0.02, 0));
 
-    // Hitbox invisivel posicionada especificamente em cima do dinossauro no tapete
-    // (Canvas centro do dino: px=124/512, py=285/416 -> localX=-1.34, localZ=+0.78)
+    // Hitbox invisivel posicionada especificamente sobre o dinossauro no tapete
     const dinoHitMat = new THREE.MeshBasicMaterial({
       transparent: true,
       opacity: 0.0,
