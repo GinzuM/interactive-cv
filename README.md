@@ -12,8 +12,3 @@ Curriculo e portfolio pessoal interativo em um quarto isometrico 3D renderizado 
 - `js/main.js` — Motor 3D, shader ASCII, camera e interacoes
 - `assets/` — Pintura `starry-night-1093721_1280.jpg` para a janela
 
-## Rodar localmente
-
-    python3 -m http.server 8080
-
-Abra `http://localhost:8080` no navegador.
