@@ -8,7 +8,7 @@
   const TAPETE_CONFIG = {
     width: 5.20,
     depth: 4.20,
-    dinoUrl: 'https://chromedino.com/',
+    dinoUrl: 'chrome://dino/',
     scoreText: 'HI 00404   01337',
     bgDark: '#0d1b3d',
     bgTile: '#122552',
