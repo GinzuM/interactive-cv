@@ -3,7 +3,6 @@
   window.GINZU.Objects = window.GINZU.Objects || {};
 
   // Configuracoes e projetos editaveis da Estante
-  // >>> QUANDO SUBIR O SITE, EDITE githubUrl E liveUrl EM 'book-cv' (OU NOS DEMAIS)!
   const ESTANTE_CONFIG = {
     woodColor: 0x6b4423,
     backColor: 0x24170e,
@@ -21,10 +20,8 @@
         hex: 0x0ea5e9,
         shelf: 3,
         slotX: -0.62,
-        // >>> PREENCHA AQUI QUANDO SUBIR ESTE CV NO GITHUB / PAGES / VERCEL:
-        githubUrl: null, // Ex: 'https://github.com/GinzuM/ginzu-interactive-cv'
-        liveUrl: null,   // Ex: 'https://ginzum.github.io/ginzu-interactive-cv/'
-        statusNote: 'Em breve no GitHub',
+        githubUrl: 'https://github.com/GinzuM/interactive-cv',
+        liveUrl: 'https://ginzus-room-dev.vercel.app/',
         desc: 'Curriculo e portfolio interativo em quarto 3D com shader ASCII em tempo real e zoom em primeira pessoa.'
       },
       {
@@ -38,7 +35,7 @@
         shelf: 3,
         slotX: 0.30,
         githubUrl: 'https://github.com/GinzuM/Brain',
-        liveUrl: null, // Opcional: coloque link de demo/Pages se tiver
+        liveUrl: null,
         desc: 'Base de conhecimento pessoal em Markdown/Obsidian com comandos e notas de Redes, Seguranca, Linux, Dev e Homelab.'
       },
       {
@@ -52,7 +49,7 @@
         shelf: 2,
         slotX: -0.20,
         githubUrl: 'https://github.com/GinzuM/Labirinto3D',
-        liveUrl: null, // Opcional: coloque link da Vercel/Pages se tiver
+        liveUrl: 'https://ginzu-labirinto.vercel.app/',
         desc: 'Jogo/experimento de labirinto em tres dimensoes para exploracao em primeira pessoa, colisao e renderizacao grafica.'
       },
       {
@@ -66,8 +63,8 @@
         shelf: 1,
         slotX: 0.42,
         githubUrl: 'https://github.com/GinzuM/Local-Files',
-        liveUrl: null, // Opcional: coloque link da Vercel/Pages se tiver
-        desc: 'Aplicacao pratica para compartilhar, enviar e organizar arquivos rapidamente entre dispositivos na mesma rede local.'
+        liveUrl: 'https://local-files-converter.vercel.app/',
+        desc: 'Aplicacao pratica para compartilhar, converter e organizar arquivos rapidamente direto no navegador.'
       },
       {
         id: 'book-bmo',
@@ -81,20 +78,23 @@
         shelf: 0,
         slotX: -0.44,
         githubUrl: 'https://github.com/GinzuM/BMO',
-        liveUrl: null, // Opcional: se preencher, o botao azul no topo do BMO abre esse site!
+        liveUrl: null,
         desc: 'Projeto BMO inspirado no robozinho de Hora de Aventura, unindo estetica retro interativa com codigo real no GitHub.'
       }
     ]
   };
 
-  // Zonas clicaveis dos botoes do BMO (cada botao troca a telinha CRT no hover)
+  // Zonas clicaveis do BMO:
+  // - D-Pad Amarelo: 'desc' (Descricao)
+  // - Botoes Azul-Marinho (inferior esq.): 'github' (Abre GitHub direto)
+  // - Todos os 4 botoes da direita (Azul topo, Triangulo Ciano, Verde, Vermelho): grupo unico 'info'
   const BMO_BUTTONS = [
-    { id: 'desc',     label: 'DESCRICAO', shape: 'rect',   x: 70,  y: 422, w: 132, h: 132 }, // D-Pad Amarelo
-    { id: 'github',   label: 'GITHUB',    shape: 'circle', cx: 348, cy: 562, r: 46 },        // Botao Vermelho Grande
-    { id: 'stack',    label: 'STACK',     shape: 'circle', cx: 424, cy: 520, r: 34 },        // Circulo Verde
-    { id: 'info',     label: 'SOBRE',     shape: 'circle', cx: 356, cy: 462, r: 38 },        // Triangulo Ciano
-    { id: 'copy',     label: 'LINK',      shape: 'rect',   x: 74,  y: 576, w: 182, h: 46 },  // Botoes Azul-Marinho
-    { id: 'quick_gh', label: 'SITE/GH',   shape: 'circle', cx: 412, cy: 388, r: 28 }         // Botao Azul Superior
+    { id: 'desc',   shape: 'rect',   x: 70,  y: 422, w: 132, h: 132 }, // D-Pad Amarelo
+    { id: 'github', shape: 'rect',   x: 74,  y: 574, w: 182, h: 52  }, // Dois Botoes Azul-Marinho -> GITHUB
+    { id: 'info',   shape: 'circle', cx: 412, cy: 388, r: 30 },        // Botao Azul Topo -> INFO
+    { id: 'info',   shape: 'circle', cx: 356, cy: 462, r: 42 },        // Triangulo Ciano -> INFO
+    { id: 'info',   shape: 'circle', cx: 424, cy: 520, r: 38 },        // Circulo Verde   -> INFO
+    { id: 'info',   shape: 'circle', cx: 348, cy: 562, r: 48 }         // Botao Vermelho  -> INFO
   ];
 
   function hitBmoButton(uv) {
@@ -112,7 +112,7 @@
     return null;
   }
 
-  // Detecta qual botao/zona da capa foi tocada pelo cursor (vale para BMO e livros padrao)
+  // Detecta qual botao/zona da capa foi tocada pelo cursor
   function hitCoverZone(proj, uv) {
     if (!uv || !proj) return null;
     if (proj.theme === 'bmo') {
@@ -133,7 +133,6 @@
     return null;
   }
 
-  // Lombada do livro (incluindo visual tematico do BMO)
   function createBookSpineTex(proj) {
     const roundRectPath = window.GINZU.Utils.roundRectPath;
     const c = document.createElement('canvas');
@@ -150,7 +149,6 @@
       ctx.fillRect(0, 0, 128, 14);
       ctx.fillRect(0, 498, 128, 14);
 
-      // Furos do alto-falante lateral do BMO
       ctx.fillStyle = '#153830';
       for (let r = 0; r < 3; r++) {
         for (let col = 0; col < 3; col++) {
@@ -160,7 +158,6 @@
         }
       }
 
-      // Letras B M O verticais
       ctx.fillStyle = '#1a4a3f';
       ctx.font = '900 72px "Segoe UI", Arial, sans-serif';
       ctx.textAlign = 'center';
@@ -169,7 +166,6 @@
       ctx.fillText('M', 64, 272);
       ctx.fillText('O', 64, 356);
 
-      // Mini rostinho feliz na base da lombada
       roundRectPath(ctx, 28, 420, 72, 46, 10);
       ctx.fillStyle = '#c7f4d7';
       ctx.fill();
@@ -208,7 +204,6 @@
     return tex;
   }
 
-  // Capa interativa do livro (BMO com telinha dinamica ou capa padrao com descricao e links)
   function createBookCoverController(proj) {
     const roundRectPath = window.GINZU.Utils.roundRectPath;
     const wrapCanvasText = window.GINZU.Utils.wrapCanvasText;
@@ -222,7 +217,7 @@
     tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
 
-    function draw(activeHoverId) {
+    function draw(activeZone) {
       ctx.save();
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
@@ -245,10 +240,10 @@
         ctx.fillStyle = '#2c6b5a';
         ctx.fill();
         roundRectPath(ctx, 60, 54, 394, 274, 20);
-        ctx.fillStyle = activeHoverId ? '#b7efd0' : '#c8f5d8';
+        ctx.fillStyle = activeZone ? '#b7efd0' : '#c8f5d8';
         ctx.fill();
 
-        // Recorta todo o conteudo dentro da telinha do BMO
+        // Recorte interno da tela CRT
         ctx.save();
         roundRectPath(ctx, 60, 54, 394, 274, 20);
         ctx.clip();
@@ -257,7 +252,7 @@
         roundRectPath(ctx, 72, 64, 370, 22, 10);
         ctx.fill();
 
-        if (!activeHoverId) {
+        if (!activeZone) {
           // Rostinho padrao do BMO
           ctx.fillStyle = '#0f2922';
           ctx.beginPath(); ctx.ellipse(166, 174, 15, 19, 0, 0, Math.PI * 2); ctx.fill();
@@ -280,29 +275,15 @@
           ctx.fillStyle = '#1f5446';
           ctx.font = '800 14px "Courier New", monospace';
           ctx.textAlign = 'center';
-          ctx.fillText('PASSE O MOUSE NOS BOTOES ABAIXO', 257, 306);
+          ctx.fillText('PASSE OU CLIQUE NOS BOTOES ABAIXO', 257, 306);
         } else {
-          // Modo funcional da telinha conforme o botao com hover
           ctx.fillStyle = '#12382e';
           ctx.fillRect(60, 62, 394, 42);
           ctx.fillStyle = '#c8f5d8';
           ctx.font = '900 19px "Courier New", monospace';
           ctx.textAlign = 'center';
 
-          if (activeHoverId === 'quick_gh' && proj.liveUrl) {
-            ctx.fillText('> ACESSAR DEMO / SITE <', 257, 90);
-            ctx.fillStyle = '#0c2921';
-            ctx.font = '900 32px "Segoe UI", Arial, sans-serif';
-            ctx.fillText('DEMO AO VIVO', 257, 164);
-            ctx.font = '700 16px "Courier New", monospace';
-            ctx.fillText(proj.liveUrl.replace(/^https?:\/\//, '').slice(0, 32), 257, 206);
-            roundRectPath(ctx, 112, 240, 290, 48, 10);
-            ctx.fillStyle = '#1d4ed8';
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '900 19px "Courier New", monospace';
-            ctx.fillText('[ CLIQUE PARA ABRIR ]', 257, 271);
-          } else if (activeHoverId === 'github' || activeHoverId === 'quick_gh') {
+          if (activeZone === 'github') {
             ctx.fillText('> ABRIR GITHUB <', 257, 90);
             ctx.fillStyle = '#0c2921';
             ctx.font = '900 34px "Segoe UI", Arial, sans-serif';
@@ -310,108 +291,105 @@
             ctx.font = '800 20px "Courier New", monospace';
             ctx.fillText('github.com/GinzuM/BMO', 257, 206);
             roundRectPath(ctx, 112, 240, 290, 48, 10);
-            ctx.fillStyle = '#ef4444';
+            ctx.fillStyle = '#1e3a8a';
             ctx.fill();
             ctx.fillStyle = '#ffffff';
             ctx.font = '900 19px "Courier New", monospace';
             ctx.fillText('[ CLIQUE PARA ABRIR ]', 257, 271);
-          } else if (activeHoverId === 'desc') {
+          } else if (activeZone === 'desc') {
             ctx.fillText('> DESCRICAO // BMO <', 257, 90);
             ctx.fillStyle = '#0c2921';
             ctx.font = '700 21px "Segoe UI", Arial, sans-serif';
             ctx.textAlign = 'left';
             wrapCanvasText(ctx, proj.desc, 84, 152, 346, 30, 5);
-          } else if (activeHoverId === 'stack' || activeHoverId === 'info') {
-            ctx.fillText(activeHoverId === 'stack' ? '> STACK DO PROJETO <' : '> SOBRE O BMO <', 257, 90);
+          } else if (activeZone === 'info') {
+            ctx.fillText('> INFORMACOES // BMO <', 257, 90);
             ctx.fillStyle = '#0c2921';
             ctx.font = '900 28px "Segoe UI", Arial, sans-serif';
-            ctx.fillText('BMO // ADVENTURE TIME', 257, 160);
+            ctx.fillText('BMO // ADVENTURE TIME', 257, 158);
             ctx.font = '800 19px "Courier New", monospace';
-            ctx.fillText(proj.stack, 257, 206);
+            ctx.fillText(proj.stack, 257, 202);
             ctx.font = '700 17px "Courier New", monospace';
-            ctx.fillText(ESTANTE_CONFIG.authorLabel, 257, 252);
-            ctx.fillText('Clique no VERMELHO p/ GitHub', 257, 290);
-          } else if (activeHoverId === 'copy') {
-            ctx.fillText('> COPIAR LINK <', 257, 90);
-            ctx.fillStyle = '#0c2921';
-            ctx.font = '800 20px "Courier New", monospace';
-            ctx.fillText('https://github.com/', 257, 170);
-            ctx.fillText('GinzuM/BMO', 257, 202);
-            roundRectPath(ctx, 112, 240, 290, 48, 10);
+            ctx.fillText(ESTANTE_CONFIG.authorLabel, 257, 248);
             ctx.fillStyle = '#1e3a8a';
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '900 18px "Courier New", monospace';
-            ctx.fillText('[ CLIQUE P/ COPIAR LINK ]', 257, 271);
+            ctx.font = '800 16px "Courier New", monospace';
+            ctx.fillText('Clique em GITHUB (esq.) p/ abrir', 257, 290);
           }
         }
         ctx.restore();
 
-        // Slot de cartucho + Botao Azul Superior
+        const isInfo = (activeZone === 'info');
+        const isGithub = (activeZone === 'github');
+        const isDesc = (activeZone === 'desc');
+
+        // Slot de cartucho
         roundRectPath(ctx, 68, 374, 266, 28, 8);
         ctx.fillStyle = '#143b31';
         ctx.fill();
-        ctx.fillStyle = activeHoverId === 'quick_gh' ? '#60a5fa' : '#1d4ed8';
-        ctx.beginPath(); ctx.arc(412, 388, 19, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = activeHoverId === 'quick_gh' ? '#ffffff' : '#0f2922';
-        ctx.lineWidth = 4;
-        ctx.stroke();
 
-        // D-Pad Amarelo (Hover = Descricao)
+        // D-Pad Amarelo -> DESC
         const dx = 136, dy = 488;
-        ctx.fillStyle = activeHoverId === 'desc' ? '#fef08a' : '#facc15';
-        ctx.strokeStyle = activeHoverId === 'desc' ? '#ffffff' : '#92400e';
+        ctx.fillStyle = isDesc ? '#fef08a' : '#facc15';
+        ctx.strokeStyle = isDesc ? '#ffffff' : '#92400e';
         ctx.lineWidth = 4;
         roundRectPath(ctx, dx - 22, dy - 56, 44, 112, 7);
         ctx.fill(); ctx.stroke();
         roundRectPath(ctx, dx - 56, dy - 22, 112, 44, 7);
         ctx.fill(); ctx.stroke();
-        ctx.fillStyle = activeHoverId === 'desc' ? '#fef08a' : '#facc15';
+        ctx.fillStyle = isDesc ? '#fef08a' : '#facc15';
         ctx.fillRect(dx - 18, dy - 18, 36, 36);
 
-        // Dois Botoes Azul-Marinho (Copiar Link)
-        ctx.strokeStyle = activeHoverId === 'copy' ? '#ffffff' : '#0f2922';
-        ctx.lineWidth = 3.5;
+        // Dois Botoes Azul-Marinho -> GITHUB (abre direto)
+        ctx.strokeStyle = isGithub ? '#ffffff' : '#0f2922';
+        ctx.lineWidth = isGithub ? 4.5 : 3.5;
         roundRectPath(ctx, 82, 586, 74, 24, 9);
-        ctx.fillStyle = activeHoverId === 'copy' ? '#2563eb' : '#1e3a8a';
+        ctx.fillStyle = isGithub ? '#2563eb' : '#1e3a8a';
         ctx.fill(); ctx.stroke();
         roundRectPath(ctx, 174, 586, 74, 24, 9);
         ctx.fill(); ctx.stroke();
 
-        // Triangulo Ciano (Sobre)
-        ctx.fillStyle = activeHoverId === 'info' ? '#a5f3fc' : '#22d3ee';
-        ctx.strokeStyle = activeHoverId === 'info' ? '#ffffff' : '#0f2922';
-        ctx.lineWidth = 4;
+        // === GRUPO UNICO DE INFORMACOES (todos os 4 botoes da direita) ===
+        // 1. Botao Azul Superior
+        ctx.fillStyle = isInfo ? '#60a5fa' : '#1d4ed8';
+        ctx.strokeStyle = isInfo ? '#ffffff' : '#0f2922';
+        ctx.lineWidth = isInfo ? 5 : 4;
+        ctx.beginPath(); ctx.arc(412, 388, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // 2. Triangulo Ciano
+        ctx.fillStyle = isInfo ? '#a5f3fc' : '#22d3ee';
+        ctx.strokeStyle = isInfo ? '#ffffff' : '#0f2922';
+        ctx.lineWidth = isInfo ? 5 : 4;
         ctx.beginPath();
         ctx.moveTo(356, 428); ctx.lineTo(392, 486); ctx.lineTo(320, 486);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
 
-        // Circulo Verde (Stack)
-        ctx.fillStyle = activeHoverId === 'stack' ? '#bbf7d0' : '#4ade80';
-        ctx.strokeStyle = activeHoverId === 'stack' ? '#ffffff' : '#0f2922';
+        // 3. Circulo Verde
+        ctx.fillStyle = isInfo ? '#bbf7d0' : '#4ade80';
+        ctx.strokeStyle = isInfo ? '#ffffff' : '#0f2922';
+        ctx.lineWidth = isInfo ? 5 : 4;
         ctx.beginPath(); ctx.arc(424, 520, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-        // Botao Vermelho Grande (Abrir GitHub)
-        ctx.fillStyle = activeHoverId === 'github' ? '#f87171' : '#ef4444';
-        ctx.strokeStyle = activeHoverId === 'github' ? '#ffffff' : '#0f2922';
-        ctx.lineWidth = activeHoverId === 'github' ? 5 : 4;
+        // 4. Botao Vermelho Grande
+        ctx.fillStyle = isInfo ? '#f87171' : '#ef4444';
+        ctx.strokeStyle = isInfo ? '#ffffff' : '#0f2922';
+        ctx.lineWidth = isInfo ? 5 : 4;
         ctx.beginPath(); ctx.arc(348, 562, 36, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-        // Legendas discretas dos controles
+        // Legendas dos 3 grupos funcionais
         ctx.fillStyle = '#0f2922';
         ctx.font = '800 13px "Courier New", monospace';
         ctx.textAlign = 'center';
         ctx.fillText('DESC', dx, 564);
-        ctx.fillText('LINK', 165, 628);
-        ctx.fillText('GITHUB', 348, 620);
+        ctx.fillText('GITHUB', 165, 628);
+        ctx.fillText('INFO', 376, 620);
 
         ctx.restore();
         tex.needsUpdate = true;
         return;
       }
 
-      // Capa padrao com descricao curta real no centro + botoes GitHub / Demo
+      // Capa padrao dos demais projetos
       const grad = ctx.createLinearGradient(0, 0, 512, 680);
       grad.addColorStop(0, '#0f172a');
       grad.addColorStop(1, '#050814');
@@ -439,7 +417,6 @@
       ctx.font = '600 22px "Segoe UI", Arial, sans-serif';
       ctx.fillText(proj.subtitle, 74, 206);
 
-      // Caixa central com descricao real do projeto
       roundRectPath(ctx, 74, 242, 374, 172, 12);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
       ctx.fill();
@@ -462,7 +439,7 @@
 
       const btn1Y = hasLive ? 464 : 490;
       const btn1H = hasLive ? 48 : 54;
-      const isBtnHov = (activeHoverId === 'open_github');
+      const isBtnHov = (activeZone === 'open_github');
 
       roundRectPath(ctx, 74, btn1Y, 374, btn1H, 10);
       ctx.textAlign = 'center';
@@ -484,7 +461,7 @@
       }
 
       if (hasLive) {
-        const isLiveHov = (activeHoverId === 'open_live');
+        const isLiveHov = (activeZone === 'open_live');
         roundRectPath(ctx, 74, 524, 374, 48, 10);
         ctx.fillStyle = isLiveHov ? '#22d3ee' : 'rgba(34, 211, 238, 0.18)';
         ctx.fill();
@@ -516,7 +493,6 @@
     const woodMat = new THREE.MeshStandardMaterial({ color: ESTANTE_CONFIG.woodColor, roughness: 0.72 });
     const backMat = new THREE.MeshStandardMaterial({ color: ESTANTE_CONFIG.backColor, roughness: 0.90 });
 
-    // Gabinete aberto (fundo recuado + laterais + tampo/base + 4 prateleiras)
     g.add(makeBox(2.25, 3.85, 0.08, backMat, 0, 1.925, -0.40));
     g.add(makeBox(0.12, 3.85, 0.88, woodMat, -1.08, 1.925, 0));
     g.add(makeBox(0.12, 3.85, 0.88, woodMat,  1.08, 1.925, 0));
@@ -527,14 +503,12 @@
       g.add(makeBox(2.08, 0.08, 0.82, woodMat, 0, sy, 0));
     });
 
-    // Fita de LED interna no topo
     g.add(makeBox(1.96, 0.04, 0.06, new THREE.MeshStandardMaterial({
       color: ESTANTE_CONFIG.topLedColor,
       emissive: ESTANTE_CONFIG.topLedColor,
       emissiveIntensity: 0.9
     }), 0, 3.74, 0.36));
 
-    // Livros individuais dos projetos
     ESTANTE_CONFIG.projects.forEach(function (proj) {
       const sy = ESTANTE_CONFIG.shelfYs[proj.shelf] || 0.60;
       const bW = 0.22;

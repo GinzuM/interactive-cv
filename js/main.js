@@ -12,7 +12,6 @@ window.addEventListener('load', function () {
     webglFallback.classList.add('open');
   }
 
-  // Validacao de dependencias antes de inicializar o WebGL
   if (typeof THREE === 'undefined') {
     showFallbackError('Three.js nao carregou. Verifique a conexao com a CDN.');
     return;
@@ -72,7 +71,6 @@ window.addEventListener('load', function () {
   let colorRT = makeRT(width, height, dpr);
   let maskRT = makeRT(width, height, dpr);
 
-  // Render target PS1 de baixa resolucao para o espelho
   const mirrorRT = new THREE.WebGLRenderTarget(184, 296, {
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
@@ -84,7 +82,6 @@ window.addEventListener('load', function () {
   mirrorCamera.position.set(0, 0.08, 3.25);
   mirrorCamera.lookAt(0, 0.04, 0);
 
-  // Render target PS1 para a versao demoniaca no olho magico da porta
   const peepholeRT = new THREE.WebGLRenderTarget(220, 220, {
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
@@ -96,17 +93,15 @@ window.addEventListener('load', function () {
   peepholeCamera.position.set(0, 0.16, 1.85);
   peepholeCamera.lookAt(0, 0.16, 0);
 
-  // Monta os dois bustos PS1 (espelho normal + corredor 404 demoniaco)
   const mirrorAvatar = PS1.buildPs1Bust(mirrorScene, false);
   const demonAvatar = PS1.buildPs1Bust(peepholeScene, true);
 
-  // Render inicial do olho magico para ja ter textura valida
   renderer.setRenderTarget(peepholeRT);
   renderer.render(peepholeScene, peepholeCamera);
   renderer.setRenderTarget(null);
 
   // =========================================================================
-  // 2. TITULO ASCII ("GINZU'S ROOM") & SHADER DE POS-PROCESSAMENTO
+  // 2. TITULO ASCII ("GINZU'S ROOM" — Menor e mais para cima) & SHADER ASCII
   // =========================================================================
   const titleScene = new THREE.Scene();
   const titleCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10);
@@ -123,10 +118,10 @@ window.addEventListener('load', function () {
   function updateTitleLayout() {
     const aspect = width / Math.max(height, 1);
     const texAspect = 1280 / 240;
-    const ndcWidth = aspect < 0.9 ? 1.82 : Math.min(1.52, Math.max(1.05, 1.48 / Math.pow(aspect, 0.18)));
+    const ndcWidth = aspect < 0.9 ? 1.38 : Math.min(1.06, Math.max(0.74, 1.02 / Math.pow(aspect, 0.18)));
     const ndcHeight = (ndcWidth * aspect) / texAspect;
     titleQuad.scale.set(ndcWidth, ndcHeight, 1);
-    titleQuad.position.set(0, 1.0 - ndcHeight * 0.56 - 0.025, 0);
+    titleQuad.position.set(0, 1.0 - ndcHeight * 0.48 - 0.008, 0);
   }
   updateTitleLayout();
 
@@ -289,7 +284,6 @@ window.addEventListener('load', function () {
     registerCleanRevealMesh: registerCleanRevealMesh
   };
 
-  // Monta estrutura do quarto e todos os 9 moveis a partir de js/objects/
   if (OBJ.quarto) OBJ.quarto.build(ctxApp);
   if (OBJ.tapete) OBJ.tapete.build(ctxApp);
   if (OBJ.cama) OBJ.cama.build(ctxApp);
@@ -302,7 +296,6 @@ window.addEventListener('load', function () {
   const compMod = OBJ.computador ? OBJ.computador.build(ctxApp) : null;
   const estanteMod = OBJ.estante ? OBJ.estante.build(ctxApp) : null;
 
-  // Aplica a planta oficial travada em L (js/data.js)
   Object.keys(ROOM_LAYOUT).forEach(function (id) {
     const g = furnitureGroups[id];
     const st = ROOM_LAYOUT[id];
@@ -345,6 +338,7 @@ window.addEventListener('load', function () {
   let hoveredBookId = null;
   let hoveredDesktopAppId = null;
   let hoveredBookCoverZone = null;
+  let bmoLockedZone = null;
 
   let fpPanY = 0.0;
   const mirrorPointer = { x: 0, y: 0 };
@@ -430,6 +424,7 @@ window.addEventListener('load', function () {
     activeBookId = null;
     activeBadgeId = null;
     activeDiplomaIdx = null;
+    bmoLockedZone = null;
     fpPanY = 0.0;
     if (peepholeOverlay) peepholeOverlay.classList.toggle('active', itemId === 'porta');
     computeFirstPersonGoal();
@@ -438,6 +433,7 @@ window.addEventListener('load', function () {
   function exitSubView() {
     resetActiveBookCover();
     hoveredBookCoverZone = null;
+    bmoLockedZone = null;
     fpSubMode = null;
     activeBookId = null;
     activeBadgeId = null;
@@ -448,6 +444,7 @@ window.addEventListener('load', function () {
   function exitFirstPerson() {
     resetActiveBookCover();
     hoveredBookCoverZone = null;
+    bmoLockedZone = null;
     fpActiveId = null;
     fpSubMode = null;
     activeBookId = null;
@@ -474,7 +471,7 @@ window.addEventListener('load', function () {
   });
 
   // =========================================================================
-  // 7. INTERACOES DE PONTEIRO (ORBITA, BMO, LIVROS, DESKTOP, CRACHAS)
+  // 7. INTERACOES DE PONTEIRO (ORBITA, DINO, BMO, LIVROS, DESKTOP, CRACHAS)
   // =========================================================================
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
@@ -526,7 +523,8 @@ window.addEventListener('load', function () {
     if (!fpActiveId) {
       const hits = raycaster.intersectObjects(clickableMeshes, false);
       if (hits.length > 0) {
-        hoveredPoiId = hits[0].object.userData.itemId;
+        const hitObj = hits[0].object;
+        hoveredPoiId = hitObj.userData.isDinoEasterEgg ? null : hitObj.userData.itemId;
         renderer.domElement.style.cursor = 'pointer';
       } else {
         hoveredPoiId = null;
@@ -545,8 +543,9 @@ window.addEventListener('load', function () {
         if (hits.length > 0 && hits[0].face && hits[0].face.materialIndex === 0 && hits[0].uv) {
           newZone = estanteMod.hitCoverZone(be.proj, hits[0].uv);
         }
-        if (newZone !== hoveredBookCoverZone) {
-          hoveredBookCoverZone = newZone;
+        const displayZone = (be.proj.theme === 'bmo') ? (newZone || bmoLockedZone) : newZone;
+        if (displayZone !== hoveredBookCoverZone) {
+          hoveredBookCoverZone = displayZone;
           be.coverCtrl.draw(hoveredBookCoverZone);
         }
       }
@@ -587,6 +586,13 @@ window.addEventListener('load', function () {
       const hits = raycaster.intersectObjects(clickableMeshes, false);
       if (hits.length > 0) {
         const obj = hits[0].object;
+        // Easter egg: clique especificamente no dinossauro do tapete abre o Chrome Dino
+        if (obj.userData.isDinoEasterEgg) {
+          const dinoUrl = (OBJ.tapete && OBJ.tapete.CONFIG && OBJ.tapete.CONFIG.dinoUrl) || 'https://chromedino.com/';
+          window.open(dinoUrl, '_blank', 'noopener,noreferrer');
+          UTILS.showToast('Abrindo Chrome Dino...');
+          return;
+        }
         if (obj.userData.isPeephole) {
           enterFirstPerson('porta');
           return;
@@ -612,19 +618,18 @@ window.addEventListener('load', function () {
           if (coverHits.length > 0) {
             if (coverHits[0].face && coverHits[0].face.materialIndex === 0 && coverHits[0].uv) {
               const zone = estanteMod.hitCoverZone(activeBe.proj, coverHits[0].uv);
-              if (activeBe.proj.theme === 'bmo' && zone) {
-                if (zone === 'quick_gh' && activeBe.proj.liveUrl) {
-                  window.open(activeBe.proj.liveUrl, '_blank', 'noopener,noreferrer');
-                  UTILS.showToast('Abrindo demo do BMO...');
-                } else if ((zone === 'github' || zone === 'quick_gh') && activeBe.proj.githubUrl) {
+              if (activeBe.proj.theme === 'bmo') {
+                if (zone === 'github' && activeBe.proj.githubUrl) {
                   window.open(activeBe.proj.githubUrl, '_blank', 'noopener,noreferrer');
                   UTILS.showToast('Abrindo BMO no GitHub...');
-                } else if (zone === 'copy' && activeBe.proj.githubUrl) {
-                  UTILS.copyToClipboard(activeBe.proj.githubUrl);
-                  UTILS.showToast('Link copiado: ' + activeBe.proj.githubUrl);
+                } else if (zone === 'info' || zone === 'desc') {
+                  bmoLockedZone = (bmoLockedZone === zone) ? null : zone;
+                  hoveredBookCoverZone = bmoLockedZone || zone;
+                  activeBe.coverCtrl.draw(hoveredBookCoverZone);
                 } else {
-                  hoveredBookCoverZone = zone;
-                  activeBe.coverCtrl.draw(zone);
+                  bmoLockedZone = null;
+                  hoveredBookCoverZone = null;
+                  activeBe.coverCtrl.draw(null);
                 }
               } else if (zone === 'open_github' && activeBe.proj.githubUrl) {
                 window.open(activeBe.proj.githubUrl, '_blank', 'noopener,noreferrer');
@@ -645,6 +650,7 @@ window.addEventListener('load', function () {
       const hits = raycaster.intersectObjects(bMeshes, false);
       if (hits.length > 0) {
         activeBookId = hits[0].object.userData.bookId;
+        bmoLockedZone = null;
         fpSubMode = 'book';
         computeFirstPersonGoal();
         return;
@@ -757,11 +763,17 @@ window.addEventListener('load', function () {
 
     const targetSet = new Set(targetMeshes);
     const savedMaterials = [];
+    const hiddenHitboxes = [];
     const savedBg = scene.background;
     scene.background = new THREE.Color(0x000000);
 
     scene.traverse(function (obj) {
       if (obj.isMesh) {
+        if (obj.userData.isHitboxOnly) {
+          hiddenHitboxes.push({ obj: obj, vis: obj.visible });
+          obj.visible = false;
+          return;
+        }
         savedMaterials.push({ obj: obj, mat: obj.material });
         obj.material = targetSet.has(obj) ? maskWhiteMat : maskBlackMat;
       }
@@ -772,6 +784,9 @@ window.addEventListener('load', function () {
 
     for (let i = 0; i < savedMaterials.length; i++) {
       savedMaterials[i].obj.material = savedMaterials[i].mat;
+    }
+    for (let j = 0; j < hiddenHitboxes.length; j++) {
+      hiddenHitboxes[j].obj.visible = hiddenHitboxes[j].vis;
     }
     scene.background = savedBg;
   }
@@ -787,13 +802,11 @@ window.addEventListener('load', function () {
 
     const elapsed = clock.getElapsedTime();
 
-    // Atualiza o monitor vertical lateral do PC
     if (compMod && compMod.sideTerm && (elapsed - lastSideTick > 0.12)) {
       compMod.sideTerm.update(elapsed);
       lastSideTick = elapsed;
     }
 
-    // Interpolacao suave da camera (Isometrica <-> 1a Pessoa)
     let goalPos;
     let goalLook;
     let goalFov;
@@ -819,11 +832,9 @@ window.addEventListener('load', function () {
       camera.updateProjectionMatrix();
     }
 
-    // Celula ASCII: 4.5px na vista isometrica -> 3.5px no zoom
     const targetCell = fpActiveId ? RENDER_CFG.cellSizeZoom : RENDER_CFG.cellSizeDefault;
     postUniforms.uCellSize.value += (targetCell - postUniforms.uCellSize.value) * 0.12;
 
-    // Revelacao seletiva em 3D limpo apenas quando a camera encosta no objeto
     const needsCleanReveal =
       fpActiveId === 'diplomas' ||
       fpActiveId === 'arara' ||
@@ -838,7 +849,6 @@ window.addEventListener('load', function () {
     revealBlend += (targetReveal - revealBlend) * 0.12;
     postUniforms.uRevealBlend.value = revealBlend;
 
-    // Cadeira desliza para tras ao aproximar do computador
     if (compMod && compMod.chairPivot) {
       const targetChairZ = (fpActiveId === 'computador') ? 2.45 : 1.35;
       const targetChairX = (fpActiveId === 'computador') ? 0.52 : -0.08;
@@ -848,14 +858,12 @@ window.addEventListener('load', function () {
       compMod.chairPivot.rotation.y += (targetChairRotY - compMod.chairPivot.rotation.y) * 0.12;
     }
 
-    // Balanco suave dos crachas na arara
     badgeEntries.forEach(function (be) {
       const isFocused = (fpActiveId === 'arara' && fpSubMode === 'badge' && activeBadgeId === be.badge.id);
       const targetRotZ = isFocused ? 0 : Math.sin(elapsed * 1.4 + be.phase) * 0.032;
       be.pivot.rotation.z += (targetRotZ - be.pivot.rotation.z) * 0.1;
     });
 
-    // Animacao dos livros (hover puxa leve, clique gira capa para frente)
     bookEntries.forEach(function (be) {
       const isPulled = (fpActiveId === 'estante' && fpSubMode === 'book' && activeBookId === be.proj.id);
       const isHov = (fpActiveId === 'estante' && !fpSubMode && hoveredBookId === be.proj.id);
@@ -884,7 +892,6 @@ window.addEventListener('load', function () {
       be.spineMat.emissiveIntensity += (targetGlow - be.spineMat.emissiveIntensity) * 0.18;
     });
 
-    // Brilho sutil pulsante nos pontos de interesse (zero rotulos flutuantes)
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 2.4);
     Object.keys(furnitureGroups).forEach(function (id) {
       const meta = ITEM_META[id];
@@ -905,7 +912,6 @@ window.addEventListener('load', function () {
       });
     });
 
-    // PASS 0A: Reflexo PS1 ao vivo no Espelho
     const isMirrorFocus = (fpActiveId === 'espelho');
     const targetHeadY = isMirrorFocus
       ? Math.max(-0.42, Math.min(0.42, mirrorPointer.x * 0.40))
@@ -928,7 +934,6 @@ window.addEventListener('load', function () {
     renderer.setRenderTarget(mirrorRT);
     renderer.render(mirrorScene, mirrorCamera);
 
-    // PASS 0B: Versao demoniaca PS1 no Olho Magico da Porta 404
     if (fpActiveId === 'porta') {
       const twitch = (Math.sin(elapsed * 23.0) * Math.sin(elapsed * 8.7) > 0.88)
         ? (Math.sin(elapsed * 71.0) * 0.12)
@@ -948,7 +953,6 @@ window.addEventListener('load', function () {
       renderer.render(peepholeScene, peepholeCamera);
     }
 
-    // PASS 1: Cena 3D + Titulo ASCII no topo (some suavemente durante o zoom)
     const targetTitleOpacity = fpActiveId ? 0.0 : 1.0;
     titleOpacity += (targetTitleOpacity - titleOpacity) * 0.14;
     titleMat.opacity = titleOpacity;
@@ -964,12 +968,10 @@ window.addEventListener('load', function () {
       renderer.autoClear = true;
     }
 
-    // PASS 2: Mascara seletiva para 3D limpo (diplomas, crachas, PC, espelho, Van Gogh, capa do livro)
     if (revealBlend > 0.005 && fpActiveId) {
       renderSelectiveMaskPass(fpActiveId);
     }
 
-    // PASS 3: Shader ASCII final na tela
     renderer.setRenderTarget(null);
     renderer.render(postScene, postCamera);
   }
