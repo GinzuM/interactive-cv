@@ -94,6 +94,34 @@
         githubUrl: 'https://github.com/GinzuM/BMO',
         liveUrl: null,
         desc: 'Projeto BMO inspirado no robozinho de Hora de Aventura, unindo estetica retro interativa com codigo real no GitHub.'
+      },
+      {
+        id: 'book-buddypoke',
+        title: 'BuddyPoke Party',
+        shortSpine: 'BUDDYPOKE PARTY',
+        subtitle: 'Jogo Multiplayer no Navegador',
+        stack: 'Next.js · Supabase · Three.js',
+        color: '#ec4899',
+        hex: 0xec4899,
+        shelf: 1,
+        slotX: -0.50,
+        githubUrl: 'https://github.com/GinzuM/poke',
+        liveUrl: 'https://partypoke.vercel.app/',
+        desc: 'Jogo de festa multiplayer no navegador: lobbies de 4 a 6 jogadores, 16 minigames, avatares 3D personalizaveis, emotes, medalhas e loja de cosmeticos com moedas virtuais.'
+      },
+      {
+        id: 'book-games-repo',
+        title: 'Games-Repo',
+        shortSpine: 'GAMES-REPO',
+        subtitle: 'Repertorio de Desenvolvimento',
+        stack: '2.827 Repos · 29 Categorias · IA',
+        color: '#22c55e',
+        hex: 0x22c55e,
+        shelf: 0,
+        slotX: 0.48,
+        githubUrl: 'https://github.com/GinzuM/Games-Repo',
+        liveUrl: null,
+        desc: 'Repertorio verificado de tudo pra fazer jogo, do texto ao mundo aberto: engines, mecanicas, render, backend, mapas, Pix e publicacao, organizado pra qualquer IA aprender e criar do meu jeito.'
       }
     ]
   };
