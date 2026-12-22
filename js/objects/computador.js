@@ -282,7 +282,7 @@
       const s = new THREE.Mesh(stickerGeo, mat);
       s.position.set(x, y, z);
       s.rotation.set(rx, ry, 0);
-      s.userData.puzzleId = 'cube';
+      s.userData.puzzleId = 'puzzles';
       s.userData.skipPoiGlow = true;
       pivot.add(s);
       meshes.push(s);
@@ -297,7 +297,7 @@
           const z = iz * step;
           const cubie = new THREE.Mesh(cubieGeo, bodyMat);
           cubie.position.set(x, y, z);
-          cubie.userData.puzzleId = 'cube';
+          cubie.userData.puzzleId = 'puzzles';
           cubie.userData.skipPoiGlow = true;
           pivot.add(cubie);
           meshes.push(cubie);
@@ -350,7 +350,7 @@
     const core = new THREE.Mesh(coreGeo, new THREE.MeshStandardMaterial({
       color: 0x111116, roughness: 0.4, side: THREE.DoubleSide
     }));
-    core.userData.puzzleId = 'pyraminx';
+    core.userData.puzzleId = 'puzzles';
     core.userData.skipPoiGlow = true;
     pivot.add(core);
     meshes.push(core);
@@ -390,7 +390,7 @@
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, f.mat);
-      mesh.userData.puzzleId = 'pyraminx';
+      mesh.userData.puzzleId = 'puzzles';
       mesh.userData.skipPoiGlow = true;
       pivot.add(mesh);
       meshes.push(mesh);
@@ -467,47 +467,44 @@
     g.add(makeBox(0.88, 0.06, 0.30, kbGlowMat, -0.22, 1.60, 0.24));
     g.add(makeBox(0.15, 0.06, 0.22, kbGlowMat,  0.48, 1.60, 0.26));
 
-    // Cubo magico 3x3 e Pyraminx MINI no canto ESQUERDO da mesa (superficie
-    // em y=1.55), metade do tamanho original, longe do mouse/teclado: no foco
-    // da tela ficam no cantinho inferior esquerdo, pulam no hover e o clique
-    // abre o CubeMaster 3D para jogar
+    // Cubo magico 3x3 + Pyraminx MINI como UM objeto so no canto ESQUERDO
+    // da mesa (superficie em y=1.55): um unico pivot/grupo com os dois
+    // juntinhos lado a lado, metade do tamanho original, longe do
+    // mouse/teclado. No foco da tela fica no cantinho inferior esquerdo,
+    // pula inteiro no hover e o clique abre o CubeMaster 3D para jogar.
     const PUZZLE_SCALE = 0.5;
+    const puzzleGroup = new THREE.Group();
+    puzzleGroup.position.set(-1.19, 1.555, 0.46);
+    puzzleGroup.scale.set(PUZZLE_SCALE, PUZZLE_SCALE, PUZZLE_SCALE);
 
-    // Caixa de clique invisivel um pouco maior que o puzzle mini, para o
+    const cube = buildRubiksCube(ctxApp);
+    cube.pivot.position.set(-0.19, 0.003, -0.02);
+    cube.pivot.rotation.y = 0.55;
+    puzzleGroup.add(cube.pivot);
+
+    const pyraminx = buildPyraminx(ctxApp);
+    pyraminx.pivot.position.set(0.17, 0, 0.03);
+    pyraminx.pivot.rotation.y = -0.12;
+    puzzleGroup.add(pyraminx.pivot);
+
+    // Uma caixa de clique invisivel cobrindo o objeto inteiro, para o
     // clique/hover nao depender de acertar um adesivo minusculo. Nao entra
     // no clean reveal nem e desenhada (material.visible = false), mas o
     // raycast do Three.js intersecta mesmo assim.
-    function addPuzzleHitBox(puzzle, id, w, h, d, cy) {
-      const hit = new THREE.Mesh(
-        new THREE.BoxGeometry(w, h, d),
-        new THREE.MeshBasicMaterial({ visible: false })
-      );
-      hit.position.set(0, cy, 0);
-      hit.userData.puzzleId = id;
-      hit.userData.skipPoiGlow = true;
-      puzzle.pivot.add(hit);
-      puzzle.meshes.push(hit);
-    }
+    const puzzleHit = new THREE.Mesh(
+      new THREE.BoxGeometry(0.74, 0.40, 0.48),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    puzzleHit.position.set(0.02, 0.16, 0);
+    puzzleHit.userData.puzzleId = 'puzzles';
+    puzzleHit.userData.skipPoiGlow = true;
+    puzzleGroup.add(puzzleHit);
+    g.add(puzzleGroup);
 
-    const cube = buildRubiksCube(ctxApp);
-    addPuzzleHitBox(cube, 'cube', 0.40, 0.40, 0.40, 0.15);
-    cube.pivot.position.set(-1.34, 1.558, 0.44);
-    cube.pivot.rotation.y = 0.55;
-    cube.pivot.scale.set(PUZZLE_SCALE, PUZZLE_SCALE, PUZZLE_SCALE);
-    g.add(cube.pivot);
-
-    const pyraminx = buildPyraminx(ctxApp);
-    addPuzzleHitBox(pyraminx, 'pyraminx', 0.48, 0.40, 0.48, 0.15);
-    pyraminx.pivot.position.set(-1.02, 1.555, 0.48);
-    pyraminx.pivot.rotation.y = -0.12;
-    pyraminx.pivot.scale.set(PUZZLE_SCALE, PUZZLE_SCALE, PUZZLE_SCALE);
-    g.add(pyraminx.pivot);
-
+    const puzzleMeshes = cube.meshes.concat(pyraminx.meshes, [puzzleHit]);
     const puzzles = [
-      { id: 'cube', pivot: cube.pivot, meshes: cube.meshes, baseY: 1.558, baseRotY: 0.55, baseScale: PUZZLE_SCALE, jumpAmp: 0 },
-      { id: 'pyraminx', pivot: pyraminx.pivot, meshes: pyraminx.meshes, baseY: 1.555, baseRotY: -0.12, baseScale: PUZZLE_SCALE, jumpAmp: 0 }
+      { id: 'puzzles', pivot: puzzleGroup, meshes: puzzleMeshes, baseY: 1.555, baseRotY: 0, baseScale: PUZZLE_SCALE, jumpAmp: 0 }
     ];
-    const puzzleMeshes = cube.meshes.concat(pyraminx.meshes);
 
     // Cadeira em pivot separado para deslizar suavemente para tras no zoom
     const chairPivot = new THREE.Group();
