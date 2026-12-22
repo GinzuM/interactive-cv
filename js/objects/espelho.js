@@ -8,6 +8,8 @@
     topLedColor: 0x38bdf8,
     accentCyan: '#22d3ee',
     accentRose: '#f43f5e',
+    // Clicar no espelho (no foco dele) leva para o Mini-Me PS1, que e o proprio Ginzu
+    miniMeUrl: 'https://mini-me-ginzu.vercel.app/',
     profile: {
       name: 'RAPHAEL S. / GINZU',
       location: 'Sao Paulo, BR',
@@ -149,6 +151,12 @@
       ctx.fillText(line, 62, 792 + i * 38);
     });
     ctx.restore();
+
+    // Dica clicavel: o espelho leva para o Mini-Me PS1
+    ctx.fillStyle = cyan;
+    ctx.font = '800 19px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('CLIQUE NO ESPELHO // MINI-ME PS1', 320, 942);
 
     // Detalhe inferior direito
     ctx.strokeStyle = rose;

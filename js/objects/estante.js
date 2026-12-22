@@ -53,20 +53,6 @@
         desc: 'Jogo/experimento de labirinto em tres dimensoes para exploracao em primeira pessoa, colisao e renderizacao grafica.'
       },
       {
-        id: 'book-mini-me',
-        title: 'Mini-Me PS1',
-        shortSpine: 'MINI-ME PS1',
-        subtitle: 'Avatar 3D Corpo Inteiro',
-        stack: 'Three.js · GLSL · PSX',
-        color: '#22d3ee',
-        hex: 0x22d3ee,
-        shelf: 2,
-        slotX: 0.48,
-        githubUrl: 'https://github.com/GinzuM/mini-me',
-        liveUrl: 'https://mini-me-ginzu.vercel.app/',
-        desc: 'Avatar 3D interativo de corpo inteiro no estilo PlayStation 1 com animacoes, shader retro e rastreamento de mouse.'
-      },
-      {
         id: 'book-local',
         title: 'Local-Files',
         shortSpine: 'LOCAL-FILES',

@@ -12,6 +12,8 @@
     pcGlowEmissive: 0x9333ea,
     kbGlowColor: 0x22d3ee,
     kbGlowEmissive: 0x06b6d4,
+    // Site do CubeMaster 3D (cubo magico + Pyraminx clicaveis na mesa)
+    rubiksUrl: 'https://3d-rubiks.vercel.app/',
     apps: [
       {
         id: 'github',
@@ -247,6 +249,157 @@
     return { tex: tex, update: update };
   }
 
+  // Material de adesivo colorido com leve emissao, para a cor sobreviver ao ASCII
+  function stickerMat(color) {
+    return new THREE.MeshStandardMaterial({
+      color: color,
+      emissive: color,
+      emissiveIntensity: 0.38,
+      roughness: 0.35,
+      side: THREE.DoubleSide
+    });
+  }
+
+  // Cubo magico 3x3 procedural: 27 cubies pretos com adesivos coloridos nas faces externas
+  function buildRubiksCube(ctxApp) {
+    const pivot = new THREE.Group();
+    const meshes = [];
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.4 });
+    const faceColors = {
+      py: stickerMat(0xf8fafc), // cima: branco
+      ny: stickerMat(0xfacc15), // baixo: amarelo
+      pz: stickerMat(0x22c55e), // frente: verde
+      nz: stickerMat(0x2563eb), // tras: azul
+      px: stickerMat(0xef4444), // direita: vermelho
+      nx: stickerMat(0xf97316)  // esquerda: laranja
+    };
+    const step = 0.10;
+    const cubieGeo = new THREE.BoxGeometry(0.092, 0.092, 0.092);
+    const stickerGeo = new THREE.PlaneGeometry(0.076, 0.076);
+    const half = 0.048;
+
+    function addSticker(mat, x, y, z, rx, ry) {
+      const s = new THREE.Mesh(stickerGeo, mat);
+      s.position.set(x, y, z);
+      s.rotation.set(rx, ry, 0);
+      s.userData.puzzleId = 'cube';
+      s.userData.skipPoiGlow = true;
+      pivot.add(s);
+      meshes.push(s);
+      ctxApp.registerCleanRevealMesh('computador', s);
+    }
+
+    for (let ix = -1; ix <= 1; ix++) {
+      for (let iy = 0; iy <= 2; iy++) {
+        for (let iz = -1; iz <= 1; iz++) {
+          const x = ix * step;
+          const y = 0.05 + iy * step;
+          const z = iz * step;
+          const cubie = new THREE.Mesh(cubieGeo, bodyMat);
+          cubie.position.set(x, y, z);
+          cubie.userData.puzzleId = 'cube';
+          cubie.userData.skipPoiGlow = true;
+          pivot.add(cubie);
+          meshes.push(cubie);
+          ctxApp.registerCleanRevealMesh('computador', cubie);
+
+          if (iy === 2) addSticker(faceColors.py, x, y + half, z, -Math.PI / 2, 0);
+          if (iy === 0) addSticker(faceColors.ny, x, y - half, z, Math.PI / 2, 0);
+          if (iz === 1) addSticker(faceColors.pz, x, y, z + half, 0, 0);
+          if (iz === -1) addSticker(faceColors.nz, x, y, z - half, 0, Math.PI);
+          if (ix === 1) addSticker(faceColors.px, x + half, y, z, 0, Math.PI / 2);
+          if (ix === -1) addSticker(faceColors.nx, x - half, y, z, 0, -Math.PI / 2);
+        }
+      }
+    }
+    return { pivot: pivot, meshes: meshes };
+  }
+
+  // Pyraminx procedural: tetraedro com cada face dividida em 9 triangulos adesivados
+  function buildPyraminx(ctxApp) {
+    const pivot = new THREE.Group();
+    const meshes = [];
+    const edge = 0.36;
+    const baseR = edge / Math.sqrt(3);
+    const height = edge * Math.sqrt(2 / 3);
+    const apex = new THREE.Vector3(0, height, 0);
+    const base = [90, 210, 330].map(function (deg) {
+      const rad = deg * Math.PI / 180;
+      return new THREE.Vector3(baseR * Math.cos(rad), 0, baseR * Math.sin(rad));
+    });
+    const centroid = new THREE.Vector3(0, height / 4, 0);
+    // Faces: esquerda vermelha, direita verde, tras azul, base amarela
+    const faces = [
+      { verts: [apex, base[1], base[0]], mat: stickerMat(0xef4444) },
+      { verts: [apex, base[0], base[2]], mat: stickerMat(0x22c55e) },
+      { verts: [apex, base[2], base[1]], mat: stickerMat(0x2563eb) },
+      { verts: [base[0], base[1], base[2]], mat: stickerMat(0xfacc15) }
+    ];
+
+    // Nucleo preto levemente menor, aparece nas frestas entre os adesivos
+    const corePos = [];
+    faces.forEach(function (f) {
+      f.verts.forEach(function (v) {
+        const p = v.clone().sub(centroid).multiplyScalar(0.96).add(centroid);
+        corePos.push(p.x, p.y, p.z);
+      });
+    });
+    const coreGeo = new THREE.BufferGeometry();
+    coreGeo.setAttribute('position', new THREE.Float32BufferAttribute(corePos, 3));
+    coreGeo.computeVertexNormals();
+    const core = new THREE.Mesh(coreGeo, new THREE.MeshStandardMaterial({
+      color: 0x111116, roughness: 0.4, side: THREE.DoubleSide
+    }));
+    core.userData.puzzleId = 'pyraminx';
+    core.userData.skipPoiGlow = true;
+    pivot.add(core);
+    meshes.push(core);
+    ctxApp.registerCleanRevealMesh('computador', core);
+
+    faces.forEach(function (f) {
+      const a = f.verts[0], b = f.verts[1], c = f.verts[2];
+      const normal = new THREE.Vector3().subVectors(b, a)
+        .cross(new THREE.Vector3().subVectors(c, a)).normalize();
+      const faceCenter = a.clone().add(b).add(c).multiplyScalar(1 / 3);
+      if (normal.dot(faceCenter.clone().sub(centroid)) < 0) normal.negate();
+
+      function gridPoint(i, j) {
+        return a.clone()
+          .add(b.clone().sub(a).multiplyScalar(i / 3))
+          .add(c.clone().sub(a).multiplyScalar(j / 3));
+      }
+      const tris = [];
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3 - i; j++) {
+          tris.push([gridPoint(i, j), gridPoint(i + 1, j), gridPoint(i, j + 1)]);
+          if (i + j < 2) {
+            tris.push([gridPoint(i + 1, j), gridPoint(i + 1, j + 1), gridPoint(i, j + 1)]);
+          }
+        }
+      }
+      const pos = [];
+      tris.forEach(function (tri) {
+        const tc = tri[0].clone().add(tri[1]).add(tri[2]).multiplyScalar(1 / 3);
+        tri.forEach(function (v) {
+          const p = v.clone().sub(tc).multiplyScalar(0.84).add(tc)
+            .add(normal.clone().multiplyScalar(0.005));
+          pos.push(p.x, p.y, p.z);
+        });
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, f.mat);
+      mesh.userData.puzzleId = 'pyraminx';
+      mesh.userData.skipPoiGlow = true;
+      pivot.add(mesh);
+      meshes.push(mesh);
+      ctxApp.registerCleanRevealMesh('computador', mesh);
+    });
+
+    return { pivot: pivot, meshes: meshes };
+  }
+
   function build(ctxApp) {
     const makeBox = window.GINZU.Utils.makeBox;
     const g = new THREE.Group();
@@ -314,6 +467,25 @@
     g.add(makeBox(0.88, 0.06, 0.30, kbGlowMat, -0.22, 1.60, 0.24));
     g.add(makeBox(0.15, 0.06, 0.22, kbGlowMat,  0.48, 1.60, 0.26));
 
+    // Cubo magico 3x3 e Pyraminx no canto direito da mesa (superficie em y=1.55):
+    // no foco da tela ficam no cantinho inferior direito, pulam no hover e
+    // o clique abre o CubeMaster 3D para jogar
+    const cube = buildRubiksCube(ctxApp);
+    cube.pivot.position.set(0.68, 1.565, 0.34);
+    cube.pivot.rotation.y = -0.55;
+    g.add(cube.pivot);
+
+    const pyraminx = buildPyraminx(ctxApp);
+    pyraminx.pivot.position.set(1.02, 1.555, 0.40);
+    pyraminx.pivot.rotation.y = 0.12;
+    g.add(pyraminx.pivot);
+
+    const puzzles = [
+      { id: 'cube', pivot: cube.pivot, meshes: cube.meshes, baseY: 1.565, baseRotY: -0.55, jumpAmp: 0 },
+      { id: 'pyraminx', pivot: pyraminx.pivot, meshes: pyraminx.meshes, baseY: 1.555, baseRotY: 0.12, jumpAmp: 0 }
+    ];
+    const puzzleMeshes = cube.meshes.concat(pyraminx.meshes);
+
     // Cadeira em pivot separado para deslizar suavemente para tras no zoom
     const chairPivot = new THREE.Group();
     chairPivot.position.set(-0.08, 0, 1.35);
@@ -332,7 +504,9 @@
       primaryScreenMesh: primaryScreenMesh,
       monitorBezelMesh: monitorBezelMesh,
       desktopOs: desktopOs,
-      sideTerm: sideTerm
+      sideTerm: sideTerm,
+      puzzles: puzzles,
+      puzzleMeshes: puzzleMeshes
     };
   }
 

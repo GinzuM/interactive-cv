@@ -337,6 +337,8 @@ window.addEventListener('load', function () {
   let hoveredPoiId = null;
   let hoveredBookId = null;
   let hoveredDesktopAppId = null;
+  let hoveredPuzzleId = null;
+  let puzzleJumpStart = 0;
   let hoveredBookCoverZone = null;
   let bmoLockedZone = null;
 
@@ -425,6 +427,7 @@ window.addEventListener('load', function () {
     activeBadgeId = null;
     activeDiplomaIdx = null;
     bmoLockedZone = null;
+    hoveredPuzzleId = null;
     fpPanY = 0.0;
     if (peepholeOverlay) peepholeOverlay.classList.toggle('active', itemId === 'porta');
     computeFirstPersonGoal();
@@ -450,6 +453,7 @@ window.addEventListener('load', function () {
     activeBookId = null;
     activeBadgeId = null;
     activeDiplomaIdx = null;
+    hoveredPuzzleId = null;
     fpPanY = 0.0;
     if (peepholeOverlay) peepholeOverlay.classList.remove('active');
   }
@@ -551,14 +555,37 @@ window.addEventListener('load', function () {
       }
       renderer.domElement.style.cursor = newZone ? 'pointer' : 'default';
     } else if (fpActiveId === 'computador' && compMod) {
-      const hits = raycaster.intersectObject(compMod.primaryScreenMesh, false);
-      const app = hits.length > 0 ? compMod.desktopOs.hitApp(hits[0].uv) : null;
-      const newId = app ? app.id : null;
-      if (newId !== hoveredDesktopAppId) {
-        hoveredDesktopAppId = newId;
-        compMod.desktopOs.redraw(hoveredDesktopAppId);
+      // Cubo magico e Pyraminx no canto da mesa tem prioridade sobre a tela:
+      // hover dispara o pulinho, clique abre o CubeMaster 3D
+      const puzzleHits = compMod.puzzleMeshes
+        ? raycaster.intersectObjects(compMod.puzzleMeshes, false)
+        : [];
+      const newPuzzleId = puzzleHits.length > 0 ? puzzleHits[0].object.userData.puzzleId : null;
+      if (newPuzzleId !== hoveredPuzzleId) {
+        hoveredPuzzleId = newPuzzleId;
+        if (hoveredPuzzleId) puzzleJumpStart = performance.now();
       }
-      renderer.domElement.style.cursor = app ? 'pointer' : 'default';
+      if (hoveredPuzzleId) {
+        if (hoveredDesktopAppId !== null) {
+          hoveredDesktopAppId = null;
+          compMod.desktopOs.redraw(null);
+        }
+        renderer.domElement.style.cursor = 'pointer';
+      } else {
+        const hits = raycaster.intersectObject(compMod.primaryScreenMesh, false);
+        const app = hits.length > 0 ? compMod.desktopOs.hitApp(hits[0].uv) : null;
+        const newId = app ? app.id : null;
+        if (newId !== hoveredDesktopAppId) {
+          hoveredDesktopAppId = newId;
+          compMod.desktopOs.redraw(hoveredDesktopAppId);
+        }
+        renderer.domElement.style.cursor = app ? 'pointer' : 'default';
+      }
+    } else if (fpActiveId === 'espelho') {
+      const hits = furnitureGroups['espelho']
+        ? raycaster.intersectObject(furnitureGroups['espelho'], true)
+        : [];
+      renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'default';
     } else if (fpActiveId === 'arara' && !fpSubMode) {
       const cMeshes = badgeEntries.map(function (b) { return b.cardMesh; });
       const hits = raycaster.intersectObjects(cMeshes, false);
@@ -659,6 +686,16 @@ window.addEventListener('load', function () {
         exitFirstPerson();
       }
     } else if (fpActiveId === 'computador' && compMod) {
+      const puzzleHits = compMod.puzzleMeshes
+        ? raycaster.intersectObjects(compMod.puzzleMeshes, false)
+        : [];
+      if (puzzleHits.length > 0) {
+        const rubiksUrl = (OBJ.computador && OBJ.computador.CONFIG && OBJ.computador.CONFIG.rubiksUrl)
+          || 'https://3d-rubiks.vercel.app/';
+        window.open(rubiksUrl, '_blank', 'noopener,noreferrer');
+        UTILS.showToast('Abrindo CubeMaster 3D...');
+        return;
+      }
       const hits = raycaster.intersectObject(compMod.primaryScreenMesh, false);
       if (hits.length > 0) {
         const app = compMod.desktopOs.hitApp(hits[0].uv);
@@ -699,7 +736,18 @@ window.addEventListener('load', function () {
       } else if (furnitureGroups['diplomas'] && raycaster.intersectObject(furnitureGroups['diplomas'], true).length === 0) {
         exitFirstPerson();
       }
-    } else if (fpActiveId === 'espelho' || fpActiveId === 'janela') {
+    } else if (fpActiveId === 'espelho') {
+      // Olhando o espelho, clicar nele leva para o Mini-Me PS1 (o proprio Ginzu);
+      // clicar fora sai do foco, como antes
+      if (furnitureGroups['espelho'] && raycaster.intersectObject(furnitureGroups['espelho'], true).length > 0) {
+        const miniMeUrl = (OBJ.espelho && OBJ.espelho.CONFIG && OBJ.espelho.CONFIG.miniMeUrl)
+          || 'https://mini-me-ginzu.vercel.app/';
+        window.open(miniMeUrl, '_blank', 'noopener,noreferrer');
+        UTILS.showToast('Abrindo Mini-Me PS1...');
+      } else {
+        exitFirstPerson();
+      }
+    } else if (fpActiveId === 'janela') {
       if (furnitureGroups[fpActiveId] && raycaster.intersectObject(furnitureGroups[fpActiveId], true).length === 0) {
         exitFirstPerson();
       }
@@ -856,6 +904,23 @@ window.addEventListener('load', function () {
       compMod.chairPivot.position.z += (targetChairZ - compMod.chairPivot.position.z) * 0.12;
       compMod.chairPivot.position.x += (targetChairX - compMod.chairPivot.position.x) * 0.12;
       compMod.chairPivot.rotation.y += (targetChairRotY - compMod.chairPivot.rotation.y) * 0.12;
+    }
+
+    // Pulinho do cubo magico e do Pyraminx quando o mouse passa por cima
+    if (compMod && compMod.puzzles) {
+      compMod.puzzles.forEach(function (pz) {
+        let targetAmp = 0;
+        if (fpActiveId === 'computador' && hoveredPuzzleId === pz.id) {
+          const t = (performance.now() - puzzleJumpStart) / 550;
+          targetAmp = t < 1 ? Math.sin(Math.PI * t) : 0;
+        }
+        pz.jumpAmp += (targetAmp - pz.jumpAmp) * 0.35;
+        pz.pivot.position.y = pz.baseY + pz.jumpAmp * 0.13;
+        pz.pivot.rotation.y = pz.baseRotY + pz.jumpAmp * 0.18;
+        pz.pivot.rotation.z = pz.jumpAmp * 0.06;
+        const s = 1 + pz.jumpAmp * 0.05;
+        pz.pivot.scale.set(s, s, s);
+      });
     }
 
     badgeEntries.forEach(function (be) {

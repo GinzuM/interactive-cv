@@ -41,9 +41,11 @@ window.GINZU.CONFIG = {
       isClickable: true,
       hasGlow: true,
       glowColor: 0xa855f7,
-      fpCamLocal: new THREE.Vector3(-0.08, 2.28, 2.12),
-      fpLookLocal: new THREE.Vector3(-0.08, 2.28, -0.44),
-      fpFov: 44
+      // Camera um pouco mais recuada e olhando levemente para baixo, para o
+      // cubo magico e o Pyraminx no canto da mesa aparecerem inteiros no foco
+      fpCamLocal: new THREE.Vector3(-0.08, 2.32, 2.30),
+      fpLookLocal: new THREE.Vector3(-0.08, 2.24, -0.44),
+      fpFov: 46
     },
     arara: {
       isClickable: true,
