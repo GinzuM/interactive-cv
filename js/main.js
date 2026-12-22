@@ -477,10 +477,35 @@ window.addEventListener('load', function () {
   // =========================================================================
   // 7. INTERACOES DE PONTEIRO (ORBITA, DINO, BMO, LIVROS, DESKTOP, CRACHAS)
   // =========================================================================
+
+  // Abre link externo de forma robusta dentro do gesto do usuario.
+  // window.open() no pointerup era bloqueado como popup no navegador do
+  // Ginzu (nem o cubo nem o espelho abriam); clicar num <a target=_blank>
+  // criado na hora, ainda dentro do handler do clique, nao e bloqueado.
+  // Se mesmo assim falhar, navega na mesma aba para o link sempre abrir.
+  function openExternal(url) {
+    if (!url) return;
+    try {
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return;
+    } catch (err) {
+      // cai para os fallbacks abaixo
+    }
+    const win = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!win) window.location.href = url;
+  }
+
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
 
   let isDraggingOrbit = false;
+  let downOnCanvas = false;
   let isDraggingFpPan = false;
   let dragStart = { x: 0, y: 0 };
   let lastPos = { x: 0, y: 0 };
@@ -490,6 +515,7 @@ window.addEventListener('load', function () {
   }
 
   renderer.domElement.addEventListener('pointerdown', function (e) {
+    downOnCanvas = true;
     dragStart = { x: e.clientX, y: e.clientY };
     lastPos = { x: e.clientX, y: e.clientY };
 
@@ -603,8 +629,12 @@ window.addEventListener('load', function () {
     const moved = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
     isDraggingOrbit = false;
     isDraggingFpPan = false;
+    const wasDownOnCanvas = downOnCanvas;
+    downOnCanvas = false;
 
-    if (moved > 6 || e.target !== renderer.domElement) return;
+    // Clique de verdade: comecou no canvas e quase nao arrastou (12px de
+    // tolerancia, para clique de mouse comum nao ser descartado)
+    if (moved > 12 || !wasDownOnCanvas) return;
 
     setNdcFromEvent(e);
     raycaster.setFromCamera(pointerNdc, camera);
@@ -616,7 +646,7 @@ window.addEventListener('load', function () {
         // Easter egg: clique especificamente no dinossauro do tapete abre o Chrome Dino
         if (obj.userData.isDinoEasterEgg) {
           const dinoUrl = (OBJ.tapete && OBJ.tapete.CONFIG && OBJ.tapete.CONFIG.dinoUrl) || 'https://chromedino.com/';
-          window.open(dinoUrl, '_blank', 'noopener,noreferrer');
+          openExternal(dinoUrl);
           UTILS.showToast('Abrindo Chrome Dino...');
           return;
         }
@@ -647,7 +677,7 @@ window.addEventListener('load', function () {
               const zone = estanteMod.hitCoverZone(activeBe.proj, coverHits[0].uv);
               if (activeBe.proj.theme === 'bmo') {
                 if (zone === 'github' && activeBe.proj.githubUrl) {
-                  window.open(activeBe.proj.githubUrl, '_blank', 'noopener,noreferrer');
+                  openExternal(activeBe.proj.githubUrl);
                   UTILS.showToast('Abrindo BMO no GitHub...');
                 } else if (zone === 'info' || zone === 'desc') {
                   bmoLockedZone = (bmoLockedZone === zone) ? null : zone;
@@ -659,10 +689,10 @@ window.addEventListener('load', function () {
                   activeBe.coverCtrl.draw(null);
                 }
               } else if (zone === 'open_github' && activeBe.proj.githubUrl) {
-                window.open(activeBe.proj.githubUrl, '_blank', 'noopener,noreferrer');
+                openExternal(activeBe.proj.githubUrl);
                 UTILS.showToast('Abrindo ' + activeBe.proj.title + ' no GitHub...');
               } else if (zone === 'open_live' && activeBe.proj.liveUrl) {
-                window.open(activeBe.proj.liveUrl, '_blank', 'noopener,noreferrer');
+                openExternal(activeBe.proj.liveUrl);
                 UTILS.showToast('Abrindo ' + activeBe.proj.title + '...');
               }
             }
@@ -692,7 +722,7 @@ window.addEventListener('load', function () {
       if (puzzleHits.length > 0) {
         const rubiksUrl = (OBJ.computador && OBJ.computador.CONFIG && OBJ.computador.CONFIG.rubiksUrl)
           || 'https://3d-rubiks.vercel.app/';
-        window.open(rubiksUrl, '_blank', 'noopener,noreferrer');
+        openExternal(rubiksUrl);
         UTILS.showToast('Abrindo CubeMaster 3D...');
         return;
       }
@@ -700,7 +730,7 @@ window.addEventListener('load', function () {
       if (hits.length > 0) {
         const app = compMod.desktopOs.hitApp(hits[0].uv);
         if (app && app.url) {
-          window.open(app.url, '_blank', 'noopener,noreferrer');
+          openExternal(app.url);
           UTILS.showToast('Abrindo ' + app.label + '...');
         }
         return;
@@ -742,7 +772,7 @@ window.addEventListener('load', function () {
       if (furnitureGroups['espelho'] && raycaster.intersectObject(furnitureGroups['espelho'], true).length > 0) {
         const miniMeUrl = (OBJ.espelho && OBJ.espelho.CONFIG && OBJ.espelho.CONFIG.miniMeUrl)
           || 'https://mini-me-ginzu.vercel.app/';
-        window.open(miniMeUrl, '_blank', 'noopener,noreferrer');
+        openExternal(miniMeUrl);
         UTILS.showToast('Abrindo Mini-Me PS1...');
       } else {
         exitFirstPerson();
@@ -915,10 +945,10 @@ window.addEventListener('load', function () {
           targetAmp = t < 1 ? Math.sin(Math.PI * t) : 0;
         }
         pz.jumpAmp += (targetAmp - pz.jumpAmp) * 0.35;
-        pz.pivot.position.y = pz.baseY + pz.jumpAmp * 0.13;
+        pz.pivot.position.y = pz.baseY + pz.jumpAmp * 0.09;
         pz.pivot.rotation.y = pz.baseRotY + pz.jumpAmp * 0.18;
         pz.pivot.rotation.z = pz.jumpAmp * 0.06;
-        const s = 1 + pz.jumpAmp * 0.05;
+        const s = (pz.baseScale || 1) * (1 + pz.jumpAmp * 0.08);
         pz.pivot.scale.set(s, s, s);
       });
     }

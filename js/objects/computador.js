@@ -467,22 +467,45 @@
     g.add(makeBox(0.88, 0.06, 0.30, kbGlowMat, -0.22, 1.60, 0.24));
     g.add(makeBox(0.15, 0.06, 0.22, kbGlowMat,  0.48, 1.60, 0.26));
 
-    // Cubo magico 3x3 e Pyraminx no canto direito da mesa (superficie em y=1.55):
-    // no foco da tela ficam no cantinho inferior direito, pulam no hover e
-    // o clique abre o CubeMaster 3D para jogar
+    // Cubo magico 3x3 e Pyraminx MINI no canto ESQUERDO da mesa (superficie
+    // em y=1.55), metade do tamanho original, longe do mouse/teclado: no foco
+    // da tela ficam no cantinho inferior esquerdo, pulam no hover e o clique
+    // abre o CubeMaster 3D para jogar
+    const PUZZLE_SCALE = 0.5;
+
+    // Caixa de clique invisivel um pouco maior que o puzzle mini, para o
+    // clique/hover nao depender de acertar um adesivo minusculo. Nao entra
+    // no clean reveal nem e desenhada (material.visible = false), mas o
+    // raycast do Three.js intersecta mesmo assim.
+    function addPuzzleHitBox(puzzle, id, w, h, d, cy) {
+      const hit = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hit.position.set(0, cy, 0);
+      hit.userData.puzzleId = id;
+      hit.userData.skipPoiGlow = true;
+      puzzle.pivot.add(hit);
+      puzzle.meshes.push(hit);
+    }
+
     const cube = buildRubiksCube(ctxApp);
-    cube.pivot.position.set(0.68, 1.565, 0.34);
-    cube.pivot.rotation.y = -0.55;
+    addPuzzleHitBox(cube, 'cube', 0.40, 0.40, 0.40, 0.15);
+    cube.pivot.position.set(-1.34, 1.558, 0.44);
+    cube.pivot.rotation.y = 0.55;
+    cube.pivot.scale.set(PUZZLE_SCALE, PUZZLE_SCALE, PUZZLE_SCALE);
     g.add(cube.pivot);
 
     const pyraminx = buildPyraminx(ctxApp);
-    pyraminx.pivot.position.set(1.02, 1.555, 0.40);
-    pyraminx.pivot.rotation.y = 0.12;
+    addPuzzleHitBox(pyraminx, 'pyraminx', 0.48, 0.40, 0.48, 0.15);
+    pyraminx.pivot.position.set(-1.02, 1.555, 0.48);
+    pyraminx.pivot.rotation.y = -0.12;
+    pyraminx.pivot.scale.set(PUZZLE_SCALE, PUZZLE_SCALE, PUZZLE_SCALE);
     g.add(pyraminx.pivot);
 
     const puzzles = [
-      { id: 'cube', pivot: cube.pivot, meshes: cube.meshes, baseY: 1.565, baseRotY: -0.55, jumpAmp: 0 },
-      { id: 'pyraminx', pivot: pyraminx.pivot, meshes: pyraminx.meshes, baseY: 1.555, baseRotY: 0.12, jumpAmp: 0 }
+      { id: 'cube', pivot: cube.pivot, meshes: cube.meshes, baseY: 1.558, baseRotY: 0.55, baseScale: PUZZLE_SCALE, jumpAmp: 0 },
+      { id: 'pyraminx', pivot: pyraminx.pivot, meshes: pyraminx.meshes, baseY: 1.555, baseRotY: -0.12, baseScale: PUZZLE_SCALE, jumpAmp: 0 }
     ];
     const puzzleMeshes = cube.meshes.concat(pyraminx.meshes);
 
