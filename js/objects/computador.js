@@ -471,7 +471,8 @@
     // da mesa (superficie em y=1.55): um unico pivot/grupo com os dois
     // juntinhos lado a lado, metade do tamanho original, longe do
     // mouse/teclado. No foco da tela fica no cantinho inferior esquerdo,
-    // pula inteiro no hover e o clique abre o CubeMaster 3D para jogar.
+    // flutua sem parar enquanto o mouse esta em cima (volta ao lugar ao
+    // sair) e o clique abre o CubeMaster 3D para jogar.
     const PUZZLE_SCALE = 0.5;
     const puzzleGroup = new THREE.Group();
     puzzleGroup.position.set(-1.19, 1.555, 0.46);
@@ -490,20 +491,23 @@
     // Uma caixa de clique invisivel cobrindo o objeto inteiro, para o
     // clique/hover nao depender de acertar um adesivo minusculo. Nao entra
     // no clean reveal nem e desenhada (material.visible = false), mas o
-    // raycast do Three.js intersecta mesmo assim.
+    // raycast do Three.js intersecta mesmo assim. Ela fica FIXA na mesa
+    // (fora do grupo que flutua): se subisse junto, o mouse sairia da caixa
+    // ao levitar e o hover piscaria. Altura generosa cobre o objeto tanto
+    // descansando quanto flutuando.
     const puzzleHit = new THREE.Mesh(
-      new THREE.BoxGeometry(0.74, 0.40, 0.48),
+      new THREE.BoxGeometry(0.42, 0.34, 0.30),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    puzzleHit.position.set(0.02, 0.16, 0);
+    puzzleHit.position.set(-1.18, 1.68, 0.46);
     puzzleHit.userData.puzzleId = 'puzzles';
     puzzleHit.userData.skipPoiGlow = true;
-    puzzleGroup.add(puzzleHit);
+    g.add(puzzleHit);
     g.add(puzzleGroup);
 
     const puzzleMeshes = cube.meshes.concat(pyraminx.meshes, [puzzleHit]);
     const puzzles = [
-      { id: 'puzzles', pivot: puzzleGroup, meshes: puzzleMeshes, baseY: 1.555, baseRotY: 0, baseScale: PUZZLE_SCALE, jumpAmp: 0 }
+      { id: 'puzzles', pivot: puzzleGroup, meshes: puzzleMeshes, baseY: 1.555, baseRotY: 0, baseScale: PUZZLE_SCALE, floatAmp: 0 }
     ];
 
     // Cadeira em pivot separado para deslizar suavemente para tras no zoom

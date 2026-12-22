@@ -338,7 +338,6 @@ window.addEventListener('load', function () {
   let hoveredBookId = null;
   let hoveredDesktopAppId = null;
   let hoveredPuzzleId = null;
-  let puzzleJumpStart = 0;
   let hoveredBookCoverZone = null;
   let bmoLockedZone = null;
 
@@ -582,15 +581,11 @@ window.addEventListener('load', function () {
       renderer.domElement.style.cursor = newZone ? 'pointer' : 'default';
     } else if (fpActiveId === 'computador' && compMod) {
       // Cubo magico e Pyraminx no canto da mesa tem prioridade sobre a tela:
-      // hover dispara o pulinho, clique abre o CubeMaster 3D
+      // hover faz o objeto flutuar sem parar, clique abre o CubeMaster 3D
       const puzzleHits = compMod.puzzleMeshes
         ? raycaster.intersectObjects(compMod.puzzleMeshes, false)
         : [];
-      const newPuzzleId = puzzleHits.length > 0 ? puzzleHits[0].object.userData.puzzleId : null;
-      if (newPuzzleId !== hoveredPuzzleId) {
-        hoveredPuzzleId = newPuzzleId;
-        if (hoveredPuzzleId) puzzleJumpStart = performance.now();
-      }
+      hoveredPuzzleId = puzzleHits.length > 0 ? puzzleHits[0].object.userData.puzzleId : null;
       if (hoveredPuzzleId) {
         if (hoveredDesktopAppId !== null) {
           hoveredDesktopAppId = null;
@@ -936,19 +931,23 @@ window.addEventListener('load', function () {
       compMod.chairPivot.rotation.y += (targetChairRotY - compMod.chairPivot.rotation.y) * 0.12;
     }
 
-    // Pulinho do cubo magico e do Pyraminx quando o mouse passa por cima
+    // Cubo magico + Pyraminx (um objeto so): enquanto o mouse fica em cima,
+    // ele levita e flutua sem parar (sobe e desce, balanca de leve). Ao
+    // tirar o mouse, desce suave de volta pra posicao de descanso exata.
+    // floatAmp 0..1 suaviza a entrada/saida; tudo e funcao da posicao de
+    // descanso guardada, entao nao acumula desvio entre hovers.
     if (compMod && compMod.puzzles) {
       compMod.puzzles.forEach(function (pz) {
-        let targetAmp = 0;
-        if (fpActiveId === 'computador' && hoveredPuzzleId === pz.id) {
-          const t = (performance.now() - puzzleJumpStart) / 550;
-          targetAmp = t < 1 ? Math.sin(Math.PI * t) : 0;
-        }
-        pz.jumpAmp += (targetAmp - pz.jumpAmp) * 0.35;
-        pz.pivot.position.y = pz.baseY + pz.jumpAmp * 0.09;
-        pz.pivot.rotation.y = pz.baseRotY + pz.jumpAmp * 0.18;
-        pz.pivot.rotation.z = pz.jumpAmp * 0.06;
-        const s = (pz.baseScale || 1) * (1 + pz.jumpAmp * 0.08);
+        const hovered = (fpActiveId === 'computador' && hoveredPuzzleId === pz.id);
+        pz.floatAmp += ((hovered ? 1 : 0) - pz.floatAmp) * 0.07;
+        if (!hovered && pz.floatAmp < 0.002) pz.floatAmp = 0;
+        const a = pz.floatAmp;
+        const bob = Math.sin(elapsed * 2.4) * 0.028;
+        pz.pivot.position.y = pz.baseY + a * (0.075 + bob);
+        pz.pivot.rotation.y = pz.baseRotY + a * Math.sin(elapsed * 1.6) * 0.14;
+        pz.pivot.rotation.z = a * Math.sin(elapsed * 1.9 + 0.7) * 0.05;
+        pz.pivot.rotation.x = a * Math.sin(elapsed * 1.3) * 0.03;
+        const s = (pz.baseScale || 1) * (1 + a * 0.05);
         pz.pivot.scale.set(s, s, s);
       });
     }
